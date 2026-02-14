@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Tạo Hình Vui Nhộn - Thử Thách</title>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { background-color: #ff9ff3; overflow-x: hidden; }
+        .game-layout { display: flex; gap: 20px; justify-content: center; padding: 20px; }
+        
+        .sidebar {
+            width: 250px; background: white; padding: 20px; border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 15px;
+        }
+
+        .canvas-container {
+            background: white; padding: 20px; border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        #drawing-area {
+            width: 600px; height: 500px; border: 3px dashed #ccc;
+            border-radius: 10px; position: relative; background: #fdfdfd;
+            background-image: radial-gradient(#e0e0e0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .shape-item {
+            width: 60px; height: 60px; cursor: grab; transition: transform 0.1s;
+            display: flex; justify-content: center; align-items: center; font-size: 2rem;
+        }
+        .shape-item:active { cursor: grabbing; transform: scale(1.1); }
+
+        /* Nhiệm vụ */
+        .mission-box {
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            color: white; padding: 15px; border-radius: 15px; text-align: center;
+        }
+        .mission-req { font-size: 1.1rem; margin: 10px 0; font-weight: bold; background: rgba(0,0,0,0.1); padding: 5px; border-radius: 5px; }
+
+        .btn-check {
+            width: 100%; padding: 12px; background: #2ecc71; color: white; border: none;
+            border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 1.1rem;
+            box-shadow: 0 4px 0 #27ae60;
+        }
+        .btn-check:active { transform: translateY(2px); box-shadow: 0 2px 0 #27ae60; }
+
+        /* Các khối hình */
+        .block-element { position: absolute; cursor: move; filter: drop-shadow(2px 2px 3px rgba(0,0,0,0.2)); }
+        
+        /* Chế độ */
+        .mode-switch { display: flex; gap: 10px; margin-bottom: 10px; }
+        .mode-btn { flex: 1; padding: 5px; border: none; border-radius: 5px; cursor: pointer; font-family: 'Baloo 2'; font-weight: bold; }
+        .mode-btn.active { background: #d35400; color: white; }
+    </style>
+</head>
+<body>
+
+    <h1 class="page-header" style="color: #2c3e50;">🤡 Xưởng Tạo Hình Vui Nhộn 🤡</h1>
+
+    <div class="game-layout">
+        <div class="sidebar">
+            <div class="mode-switch">
+                <button class="mode-btn active" onclick="setMode('challenge')">Thử Thách</button>
+                <button class="mode-btn" onclick="setMode('free')">Tự Do</button>
+            </div>
+
+            <div id="mission-panel" class="mission-box">
+                <h3>CẤP ĐỘ <span id="current-level">1</span></h3>
+                <p>Nhiệm vụ của bé:</p>
+                <div id="mission-desc" class="mission-req">Đang tải...</div>
+                <button class="btn-check" onclick="checkMission()">✅ Kiểm tra</button>
+            </div>
+
+            <h3>Kho Hình Khối</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="shape-item" draggable="true" ondragstart="drag(event)" data-type="circle" data-color="red">🔴</div>
+                <div class="shape-item" draggable="true" ondragstart="drag(event)" data-type="circle" data-color="blue">🔵</div>
+                <div class="shape-item" draggable="true" ondragstart="drag(event)" data-type="square" data-color="yellow">🟨</div>
+                <div class="shape-item" draggable="true" ondragstart="drag(event)" data-type="square" data-color="green">🟩</div>
+                <div class="shape-item" draggable="true" ondragstart="drag(event)" data-type="triangle" data-color="orange">🔺</div>
+                <div class="shape-item" draggable="true" ondragstart="drag(event)" data-type="star" data-color="purple">⭐</div>
+            </div>
+            
+            <button class="back-button" onclick="clearBoard()" style="background: #e74c3c; margin-top: auto;">Xóa Bàn</button>
+            <a href="thanh-pho-sang-tao.html" class="back-button">Thoát</a>
+        </div>
+
+        <div class="canvas-container">
+            <div id="drawing-area" ondrop="drop(event)" ondragover="allowDrop(event)">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        let currentLevel = 1;
+        let mode = 'challenge';
+        const board = document.getElementById('drawing-area');
+
+        // --- 1. DỮ LIỆU NHIỆM VỤ (50 CẤP) ---
+        // Logic: countTypes (đếm loại hình), countColors (đếm màu), total (tổng số)
+        const missions = [
+            { desc: "Đặt 1 hình tròn màu đỏ (🔴)", req: { type: 'circle', color: 'red', count: 1 } },
+            { desc: "Đặt 2 hình vuông màu vàng (🟨)", req: { type: 'square', color: 'yellow', count: 2 } },
+            { desc: "Đặt 3 hình bất kỳ", req: { total: 3 } },
+            { desc: "Tạo hình mặt cười: Cần 2 mắt (🔵) và 1 mũi (🔺)", req: [ { type: 'circle', color: 'blue', count: 2 }, { type: 'triangle', color: 'orange', count: 1 } ] },
+            { desc: "Bầu trời đêm: Cần 3 ngôi sao (⭐)", req: { type: 'star', count: 3 } },
+            { desc: "Khu vườn: 2 hình vuông xanh (🟩) và 2 hình tròn đỏ (🔴)", req: [ {type:'square', color:'green', count:2}, {type:'circle', color:'red', count:2} ] },
+            // ... (Bạn có thể thêm tiếp các level khó hơn ở đây)
+        ];
+
+        // --- 2. KHỞI TẠO ---
+        async function initGame() {
+            try {
+                const res = await fetch('/api/user/progress');
+                if(res.ok) {
+                    const data = await res.json();
+                    currentLevel = data.shapeLevel || 1;
+                    updateMissionDisplay();
+                } else {
+                    alert("Bạn cần đăng nhập để chơi chế độ Thử Thách!");
+                    window.location.href = 'login.html';
+                }
+            } catch(e) { console.error(e); }
+        }
+        initGame();
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('mission-panel').style.display = (m === 'challenge') ? 'block' : 'none';
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function updateMissionDisplay() {
+            document.getElementById('current-level').textContent = currentLevel;
+            const m = missions[currentLevel - 1];
+            if (m) {
+                document.getElementById('mission-desc').textContent = m.desc;
+            } else {
+                document.getElementById('mission-desc').textContent = "Bạn đã phá đảo! Hãy chơi tự do.";
+                document.querySelector('.btn-check').style.display = 'none';
+            }
+        }
+
+        // --- 3. KÉO THẢ (DRAG & DROP) ---
+        function allowDrop(ev) { ev.preventDefault(); }
+        function drag(ev) {
+            ev.dataTransfer.setData("type", ev.target.dataset.type);
+            ev.dataTransfer.setData("color", ev.target.dataset.color);
+            ev.dataTransfer.setData("text", ev.target.textContent);
+        }
+        function drop(ev) {
+            ev.preventDefault();
+            const type = ev.dataTransfer.getData("type");
+            const color = ev.dataTransfer.getData("color");
+            const text = ev.dataTransfer.getData("text");
+
+            // Lấy tọa độ thả
+            const rect = board.getBoundingClientRect();
+            const x = ev.clientX - rect.left - 30; // Trừ nửa width
+            const y = ev.clientY - rect.top - 30;
+
+            createBlock(type, color, text, x, y);
+        }
+
+        function createBlock(type, color, text, x, y) {
+            const el = document.createElement('div');
+            el.className = 'shape-item block-element';
+            el.textContent = text;
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            
+            // Lưu dữ liệu để kiểm tra
+            el.dataset.type = type;
+            el.dataset.color = color;
+
+            // Cho phép kéo di chuyển lại
+            el.onmousedown = function(e) {
+                // Logic kéo thả đơn giản trong vùng div
+                let shiftX = e.clientX - el.getBoundingClientRect().left;
+                let shiftY = e.clientY - el.getBoundingClientRect().top;
+                
+                function moveAt(pageX, pageY) {
+                    let newLeft = pageX - shiftX - board.getBoundingClientRect().left;
+                    let newTop = pageY - shiftY - board.getBoundingClientRect().top;
+                    el.style.left = newLeft + 'px';
+                    el.style.top = newTop + 'px';
+                }
+                function onMouseMove(e) { moveAt(e.pageX, e.pageY); }
+                document.addEventListener('mousemove', onMouseMove);
+                el.onmouseup = function() {
+                    document.removeEventListener('mousemove', onMouseMove);
+                    el.onmouseup = null;
+                };
+            };
+            
+            // Nhấn đúp để xóa
+            el.ondblclick = function() { el.remove(); };
+
+            board.appendChild(el);
+        }
+
+        function clearBoard() { board.innerHTML = ''; }
+
+        // --- 4. KIỂM TRA NHIỆM VỤ ---
+        async function checkMission() {
+            const m = missions[currentLevel - 1];
+            if (!m) return;
+
+            // Lấy tất cả khối hiện có trên bàn
+            const blocks = Array.from(document.querySelectorAll('.block-element'));
+            let isPass = true;
+
+            // Hàm kiểm tra 1 điều kiện
+            const checkCondition = (req) => {
+                if (req.total) {
+                    return blocks.length >= req.total;
+                }
+                // Đếm số lượng khối thỏa mãn type & color
+                const count = blocks.filter(b => 
+                    (!req.type || b.dataset.type === req.type) && 
+                    (!req.color || b.dataset.color === req.color)
+                ).length;
+                return count >= req.count;
+            };
+
+            // Mảng điều kiện (nhiều yêu cầu) hoặc 1 điều kiện
+            if (Array.isArray(m.req)) {
+                isPass = m.req.every(req => checkCondition(req));
+            } else {
+                isPass = checkCondition(m.req);
+            }
+
+            if (isPass) {
+                // Gửi về server
+                try {
+                    const res = await fetch('/api/game/shape-win', { method: 'POST' });
+                    const data = await res.json();
+                    alert(`🎉 TUYỆT VỜI! ${data.message}`);
+                    currentLevel = data.newLevel;
+                    clearBoard();
+                    updateMissionDisplay();
+                } catch(e) { console.error(e); }
+            } else {
+                alert("🤔 Chưa đúng yêu cầu rồi. Bé hãy đọc kỹ lại nhiệm vụ nhé!");
+            }
+        }
+    </script>
+</body>
+</html>

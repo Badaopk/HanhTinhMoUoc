@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Trở thành nhà văn nhí với trò chơi sáng tác truyện vui. Điền vào chỗ trống và tạo ra câu chuyện độc đáo của riêng bạn.">
+    <meta name="keywords" content="sáng tác truyện, điền vào chỗ trống, trò chơi sáng tạo, truyện vui cho bé">
+    <title>Sáng Tác Truyện Vui</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .story-creator-container { max-width: 900px; margin: 20px auto; background: white; padding: 40px; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .story-display { text-align: left; font-size: 1.2rem; line-height: 1.8; color: #333; min-height: 400px; background: #f9f9f9; padding: 20px; border-radius: 10px; border: 2px dashed #ccc; }
+        .story-display h3 { text-align: center; color: #ff6347; }
+        .story-creator-container .action-button { margin-top: 20px !important; background-color: #9370DB; font-size: 1.5rem !important; padding: 15px 30px !important; width: 100%; box-sizing: border-box; }
+        .story-input-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px 25px; }
+        .input-field { display: flex; flex-direction: column; text-align: left; }
+        .input-field label { font-weight: bold; margin-bottom: 5px; color: #555; }
+        .input-field input { padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+    </style>
+</head>
+<body class="creative-city-bg">
+    <div id="personalized-greeting" class="personalized-greeting"></div>
+    <h1 class="page-header header-creative">✍️ Sáng Tác Truyện Vui ✍️</h1>
+    <div class="story-creator-container">
+        <div id="input-area">
+            <h2>Hãy cùng điền vào chỗ trống!</h2>
+            <form id="story-form" class="story-input-form">
+                <div class="input-field"><label for="noun1">Tên một người bạn</label><input type="text" id="noun1" placeholder="ví dụ: An, Bo,..." required></div>
+                <div class="input-field"><label for="adj1">Một tính từ (miêu tả)</label><input type="text" id="adj1" placeholder="ví dụ: dũng cảm, vui vẻ,..." required></div>
+                <div class="input-field"><label for="place1">Một nơi chốn kỳ lạ</label><input type="text" id="place1" placeholder="ví dụ: Vương quốc Bánh Kẹo,..." required></div>
+                <div class="input-field"><label for="verb1">Một hành động</label><input type="text" id="verb1" placeholder="ví dụ: nhảy lò cò, hát,..." required></div>
+                <div class="input-field"><label for="food1">Một món ăn</label><input type="text" id="food1" placeholder="ví dụ: bánh pizza, kem dâu,..." required></div>
+                <div class="input-field"><label for="object1">Một đồ vật</label><input type="text" id="object1" placeholder="ví dụ: chiếc đũa thần, la bàn,..." required></div>
+                <div class="input-field"><label for="animal1">Tên một con vật</label><input type="text" id="animal1" placeholder="ví dụ: con mèo, con voi,..." required></div>
+                <div class="input-field"><label for="adj2">Một tính từ khác</label><input type="text" id="adj2" placeholder="ví dụ: khổng lồ, tí hon,..." required></div>
+                <button type="submit" class="action-button">Bắt đầu Sáng Tác!</button>
+            </form>
+        </div>
+        <div id="story-area" style="display: none;">
+            <div id="story-display" class="story-display"></div>
+            <button id="reset-button" class="action-button">Viết Truyện Khác</button>
+        </div>
+    </div>
+    <a href="thanh-pho-sang-tao.html" class="back-button">Về Thành Phố Sáng Tạo</a>
+    <script>
+        window.addEventListener('load', function() {
+            const currentUserName = localStorage.getItem('currentUser');
+            if (currentUserName) {
+                document.getElementById('personalized-greeting').innerHTML = `Bé <span class="user-name">${currentUserName}</span> hãy trổ tài nhà văn nhé!`;
+            }
+        });
+
+        const inputArea = document.getElementById('input-area');
+        const storyArea = document.getElementById('story-area');
+        const storyForm = document.getElementById('story-form');
+        const storyDisplay = document.getElementById('story-display');
+        const resetButton = document.getElementById('reset-button');
+
+        storyForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const words = {
+                noun1: document.getElementById('noun1').value,
+                adj1: document.getElementById('adj1').value,
+                place1: document.getElementById('place1').value,
+                verb1: document.getElementById('verb1').value,
+                food1: document.getElementById('food1').value,
+                object1: document.getElementById('object1').value,
+                animal1: document.getElementById('animal1').value,
+                adj2: document.getElementById('adj2').value,
+            };
+            generateStory(words);
+            inputArea.style.display = 'none';
+            storyArea.style.display = 'block';
+        });
+
+        resetButton.addEventListener('click', () => {
+            inputArea.style.display = 'block';
+            storyArea.style.display = 'none';
+            storyForm.reset();
+        });
+
+        function generateStory(w) {
+            // *** SỬA LỖI BẢO MẬT ***
+            // Hàm này chuyển các ký tự HTML đặc biệt thành an toàn để chống XSS
+            const escapeHTML = (str) => {
+                const p = document.createElement('p');
+                p.textContent = str;
+                return p.innerHTML;
+            };
+
+            // Làm sạch tất cả các giá trị đầu vào
+            const safeWords = {
+                noun1: escapeHTML(w.noun1),
+                adj1: escapeHTML(w.adj1),
+                place1: escapeHTML(w.place1),
+                verb1: escapeHTML(w.verb1),
+                food1: escapeHTML(w.food1),
+                object1: escapeHTML(w.object1),
+                animal1: escapeHTML(w.animal1),
+                adj2: escapeHTML(w.adj2),
+            };
+
+            let storyHTML = `<h3>Cuộc Phiêu Lưu Của ${safeWords.noun1}</h3>`;
+            storyHTML += `<p>Ngày xửa ngày xưa, tại ${safeWords.place1}, có một người bạn vô cùng ${safeWords.adj1} tên là ${safeWords.noun1}. ${safeWords.noun1} không giống như những người khác, bởi vì mỗi buổi sáng, thay vì tập thể dục, người bạn này lại thích ${safeWords.verb1} quanh sân. Mọi chuyện sẽ rất bình thường cho đến một ngày, vị vua của vương quốc tuyên bố rằng kho báu hoàng gia, chính là một ${safeWords.object1} thần kỳ, đã biến mất. Nhà vua hứa sẽ thưởng cho bất kỳ ai tìm lại được nó một phần thưởng lớn chưa từng có: một núi ${safeWords.food1} ngon tuyệt...</p>`;
+            storyHTML += `<p>Con đường tìm kiếm ${safeWords.object1} dẫn ${safeWords.noun1} đến một khu rừng rậm rạp và bí ẩn. Ở đây, ${safeWords.noun1} đã gặp một thử thách đầu tiên: một con ${safeWords.animal1} ${safeWords.adj2} đang chặn đường... Thật may mắn, ${safeWords.noun1} là một người kể chuyện rất có duyên. Sau khi nghe xong câu chuyện, con ${safeWords.animal1} cười lăn lộn và vui vẻ chỉ đường cho ${safeWords.noun1}...</p>`;
+            storyHTML += `<p>Sau khi vượt qua dòng sông, ${safeWords.noun1} nhìn thấy một hang động tối tăm... và phát hiện ra thủ phạm lấy cắp ${safeWords.object1}. Đó là một con chồn nhỏ đang dùng ${safeWords.object1} để... gãi lưng. Hóa ra, con chồn bị ngứa lưng mà không có cách nào gãi tới được...</p>`;
+            storyHTML += `<p>${safeWords.noun1} và người bạn chồn mới quen cùng nhau trở về hoàng cung. Nhà vua vô cùng vui mừng khi thấy lại ${safeWords.object1}. Ngài đã giữ lời hứa và ban thưởng cho ${safeWords.noun1} một ngọn núi ${safeWords.food1} thật to... Từ đó, ${safeWords.noun1} trở thành một người anh hùng nổi tiếng khắp ${safeWords.place1}, không phải vì sức mạnh phi thường, mà vì sự tốt bụng và trí thông minh của mình. Và thỉnh thoảng, người ta vẫn thấy ${safeWords.noun1} cùng bạn chồn của mình ${safeWords.verb1} vui vẻ trong vườn thượng uyển.</p>`;
+            storyDisplay.innerHTML = storyHTML;
+        }
+    </script>
+</body>
+</html>

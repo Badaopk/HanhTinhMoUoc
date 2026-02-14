@@ -1,0 +1,337 @@
+<script>
+    // --- 1. KIỂM TRA TRÌNH DUYỆT ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        // THAY ĐỔI QUAN TRỌNG: Đổi ngôn ngữ nhận diện
+        recognition.lang = 'en-US'; // (Tiếng Anh - Mỹ)
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+    } else {
+        document.getElementById('speech-error-warning').style.display = 'block';
+    }
+
+  // --- 2. KHO DỮ LIỆU BÀI ĐỌC (TIẾNG ANH - 100 CẤP ĐỘ HOÀN CHỈNH) ---
+const levels = [
+    // === GRADE 1 (LỚP 1) ===
+    { id: 1, text: 'A red cat.' },
+    { id: 2, text: 'A big dog.' },
+    { id: 3, text: 'I see a bug.' },
+    { id: 4, text: 'The sun is hot.' },
+    { id: 5, text: 'My blue pen.' },
+    { id: 6, text: 'One, two, three.' },
+    { id: 7, text: 'I can run.' },
+    { id: 8, text: 'This is my mom.' },
+    { id: 9, text: 'This is my dad.' },
+    { id: 10, text: 'I have a ball.' },
+    { id: 11, text: 'The pig is pink.' },
+    { id: 12, text: 'A small green frog.' },
+    { id: 13, text: 'I like my school.' },
+    { id: 14, text: 'What is your name?' },
+    { id: 15, text: 'My name is Tom.' },
+    { id: 16, text: 'I love my family.' },
+    { id: 17, text: 'She is a good girl.' },
+    { id: 18, text: 'He is a tall boy.' },
+    { id: 19, text: 'I can see a bird.' },
+    { id: 20, text: 'I eat an apple.' },
+
+    // === GRADE 2 (LỚP 2) ===
+    { id: 21, text: 'I have a new bicycle. It is blue.' },
+    { id: 22, text: 'She likes to eat apples and bananas.' },
+    { id: 23, text: 'My school has a big playground.' },
+    { id: 24, text: 'I have two pencils and one eraser.' },
+    { id: 25, text: 'What time is it? It is three o\'clock.' },
+    { id: 26, text: 'I wake up at seven in the morning.' },
+    { id: 27, text: 'This is my living room. It has a sofa.' },
+    { id: 28, text: 'The elephant is very big.' },
+    { id: 29, text: 'I want to be a doctor.' },
+    { id: 30, text: 'My teacher is very kind.' },
+    { id: 31, text: 'Can you swim? Yes, I can.' },
+    { id: 32, text: 'I brush my teeth every day.' },
+    { id: 33, text: 'The weather is sunny today.' },
+    { id: 34, text: 'Let\'s play football in the park.' },
+    { id: 35, text: 'A cow says moo. A duck says quack.' },
+    { id: 36, text: 'My favorite color is green.' },
+    { id: 37, text: 'I am reading a book.' },
+    { id: 38, text: 'He is drawing a picture.' },
+    { id: 39, text: 'How many books do you have?' },
+    { id: 40, text: 'Today is Monday. Tomorrow is Tuesday.' },
+
+    // === GRADE 3 (LỚP 3) ===
+    { id: 41, text: 'Yesterday, I went to the zoo with my family.' },
+    { id: 42, text: 'My favorite subject is English. I like reading stories.' },
+    { id: 43, text: 'A tiger is a wild animal. It lives in the jungle.' },
+    { id: 44, text: 'My brother is taller than me, but I am older.' },
+    { id: 45, text: 'We are learning about plants in science class.' },
+    { id: 46, text: 'I had bread and milk for breakfast this morning.' },
+    { id: 47, text: 'My birthday is in October.' },
+    { id: 48, text: 'What did you do last weekend? I visited my grandparents.' },
+    { id: 49, text: 'There are four seasons in a year: spring, summer, autumn, and winter.' },
+    { id: 50, text: 'In summer, the weather is hot. I like going swimming.' },
+    { id: 51, text: 'My house has one kitchen, two bedrooms, and a small garden.' },
+    { id: 52, text: 'A giraffe has a very long neck. It eats leaves.' },
+    { id: 53, text: 'Next week, we will have an important test.' },
+    { id: 54, text: 'I like listening to music and watching cartoons.' },
+    { id: 55, text: 'You should wash your hands before eating.' },
+    { id: 56, text: 'A library is a quiet place where we can read many books.' },
+    { id: 57, text: 'How do you go to school? I go to school by bus.' },
+    { id: 58, text: 'The capital of Vietnam is Hanoi.' },
+    { id: 59, text: 'A dolphin is a very smart animal. It lives in the ocean.' },
+    { id: 60, text: 'I want to buy a new toy car, but I need to save money.' },
+
+    // === GRADE 4 (LỚP 4) ===
+    { id: 61, text: 'The solar system has eight planets. Earth is the third planet from the Sun.' },
+    { id: 62, text: 'We should always be honest and tell the truth. It is a good quality.' },
+    { id: 63, text: 'My hobby is collecting stamps. I have stamps from many different countries.' },
+    { id: 64, text: 'Mount Everest is the highest mountain in the world. It is very cold there.' },
+    { id: 65, text: 'I am learning how to play the piano. It is difficult, but I enjoy it.' },
+    { id: 66, text: 'Pollution is a big problem. We should protect our environment.' },
+    { id: 67, text: 'In my free time, I often help my mom cook dinner. We make tasty food.' },
+    { id: 68, text: 'A computer is a useful machine. We can use it to learn and play games.' },
+    { id: 69, text: 'The Great Wall of China is very long and ancient. Many tourists visit it every year.' },
+    { id: 70, text: 'If you are sick, you should see a doctor and take medicine.' },
+    { id: 71, text: 'The cheetah is the fastest land animal in the world. It can run very fast.' },
+    { id: 72, text: 'When I grow up, I want to be an astronaut and travel to space.' },
+    { id: 73, text: 'My best friend has short black hair. He is funny and friendly.' },
+    { id: 74, text: 'The human body is amazing. The heart pumps blood to all parts of the body.' },
+    { id: 75, text: 'The Amazon River is the longest river in South America. It flows through a huge rainforest.' },
+    { id: 76, text: 'I am going to have a picnic with my friends on Sunday. I hope the weather will be nice.' },
+    { id: 77, text: 'Whales are mammals that live in the sea. They are not fish.' },
+    { id: 78, text: 'You must do your homework before you watch television.' },
+    { id: 79, text: 'The traffic in my city is very busy during rush hour. There are many cars and motorbikes.' },
+    { id: 80, text: 'Thomas Edison was a famous inventor. He invented the light bulb.' },
+
+    // === GRADE 5 (LỚP 5) ===
+    { id: 81, text: 'Recycling is very important because it helps protect the environment. We can recycle paper, plastic, and glass.' },
+    { id: 82, text: 'The Amazon rainforest produces 20 percent of the world\'s oxygen. It is often called the lungs of the planet.' },
+    { id: 83, text: 'Technology has changed how we live, work, and communicate. The internet allows us to find information quickly.' },
+    { id: 84, text: 'The story of The Tortoise and the Hare teaches us that slow and steady wins the race. We should not be arrogant.' },
+    { id: 85, text: 'I am planning a trip to Ha Long Bay. It is a famous World Heritage Site in Vietnam with thousands of islands.' },
+    { id: 86, text: 'My dream is to become a scientist. I want to discover new things and help make the world a better place.' },
+    { id: 87, text: 'Water is essential for life. All living things need water to survive. We must not waste clean water.' },
+    { id: 88, text: 'Volcanoes are mountains that can erupt with hot lava, ash, and gases. It can be very dangerous.' },
+    { id: 89, text: 'To stay healthy, you should eat a balanced diet with many fruits and vegetables. You also need to exercise regularly.' },
+    { id: 90, text: 'The moon orbits the Earth. It takes about 28 days to go around the Earth one time. We see it shine because it reflects sunlight.' },
+    { id: 91, text: 'My favorite book is Harry Potter. It is an exciting story about a young wizard and his friends at a magic school.' },
+    { id: 92, text: 'Climate change is causing the Earth to get warmer. This leads to melting ice caps and rising sea levels.' },
+    { id: 93, text: 'A dictionary is a very useful book. It lists words in alphabetical order and explains their meanings.' },
+    { id: 94, text: 'I am learning about different cultures. People around the world celebrate different holidays and eat different foods.' },
+    { id: 95, text: 'Dinosaurs lived on Earth millions of years ago. The Tyrannosaurus Rex was a large meat-eating dinosaur.' },
+    { id: 96, text: 'Honesty, kindness, and courage are important virtues. We should try to practice them every day in our lives.' },
+    { id: 97, text: 'A debate is a formal discussion where two teams argue for or against a specific topic. It helps improve critical thinking.' },
+    { id: 98, text: 'The pyramid of Giza in Egypt is one of the seven wonders of the ancient world. It was built as a tomb for the Pharaoh.' },
+    { id: 99, text: 'Learning a new language, like English, can open up many opportunities. It helps you communicate with more people.' },
+    { id: 100, text: 'My goal for this year is to read ten new books and improve my English speaking skills. I will practice every day.' }
+];
+
+    // --- 3. DOM ELEMENTS ---
+    const levelSelectionArea = document.getElementById('level-selection-area');
+    const levelButtonsContainer = document.getElementById('level-buttons');
+    const gameArea = document.getElementById('game-area');
+    const levelTitle = document.getElementById('level-title');
+    const textToRead = document.getElementById('text-to-read');
+    const recordBtn = document.getElementById('record-btn');
+    const resultText = document.getElementById('result-text');
+    const scoreDisplay = document.getElementById('score-display');
+    const backToLevelsBtn = document.getElementById('back-to-levels-btn');
+    const loginWarning = document.getElementById('login-warning');
+
+    let unlockedLevel = 1; 
+    let currentLevel = 1;
+
+    // --- 4. HỆ THỐNG LƯU TRỮ SERVER ---
+    async function fetchProgress() {
+        try {
+            const response = await fetch('/api/user/progress');
+            if (!response.ok) {
+                if (response.status === 401) {
+                    console.log('Chưa đăng nhập, dùng cấp độ mặc định.');
+                    loginWarning.style.display = 'block'; 
+                }
+                return;
+            }
+            const progress = await response.json();
+            
+            // THAY ĐỔI QUAN TRỌNG: Đọc cấp độ Tiếng Anh
+            unlockedLevel = progress.englishSpeechLevel || 1; 
+
+            loginWarning.style.display = 'none'; 
+            createLevelButtons(); 
+        } catch (error) {
+            console.error('Lỗi khi tải tiến độ:', error);
+        }
+    }
+
+    async function reportGameWin(level, score) {
+        try {
+            // THAY ĐỔI QUAN TRỌNG: Gọi API Tiếng Anh mới
+            const response = await fetch('/api/game/english-speech-win', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ level, score })
+            });
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.error('Lỗi báo cáo chiến thắng:', errorData.message);
+            }
+        } catch (error) {
+            console.error('Lỗi khi gửi báo cáo chiến thắng:', error);
+        }
+    }
+
+    function createLevelButtons() {
+        levelButtonsContainer.innerHTML = '';
+        
+        let grade = 0;
+        levels.forEach((level, index) => {
+            // Thêm tiêu đề Lớp
+            if (index % 20 === 0) {
+                grade++;
+                const gradeTitle = document.createElement('h3');
+                gradeTitle.textContent = `Grade ${grade} (Lớp ${grade})`;
+                gradeTitle.style.width = '100%';
+                gradeTitle.style.textAlign = 'center';
+                gradeTitle.style.marginTop = '20px';
+                levelButtonsContainer.appendChild(gradeTitle);
+            }
+
+            const button = document.createElement('button');
+            button.textContent = `Cấp ${level.id}`;
+            button.className = 'level-btn';
+            button.dataset.level = level.id;
+            button.disabled = level.id > unlockedLevel;
+            if (!button.disabled) button.classList.add('unlocked');
+            button.onclick = () => startGame(level.id);
+            levelButtonsContainer.appendChild(button);
+        });
+    }
+
+    function startGame(levelId) {
+        if (!recognition) {
+            document.getElementById('speech-error-warning').style.display = 'block';
+            return;
+        }
+
+        currentLevel = levelId;
+        const levelData = levels.find(l => l.id === levelId);
+        levelSelectionArea.style.display = 'none';
+        gameArea.style.display = 'block';
+        levelTitle.textContent = `Cấp độ ${levelData.id}`;
+        textToRead.textContent = levelData.text;
+        resultText.textContent = '...';
+        scoreDisplay.textContent = '';
+        recordBtn.disabled = false;
+    }
+
+    backToLevelsBtn.addEventListener('click', () => {
+        gameArea.style.display = 'none';
+        levelSelectionArea.style.display = 'block';
+        createLevelButtons();
+    });
+
+    // --- 5. LOGIC CHẤM ĐIỂM (Giữ nguyên) ---
+    function calculateAccuracy(original, transcript) {
+        const normalize = (text) => text.toLowerCase().replace(/[.,!?]/g, '');
+        const originalWords = normalize(original).split(' ').filter(w => w.length > 0);
+        const transcriptWords = normalize(transcript).split(' ').filter(w => w.length > 0);
+        let correctCount = 0;
+        originalWords.forEach((word, index) => {
+            if (transcriptWords[index] === word) {
+                correctCount++;
+            }
+        });
+        return (correctCount / originalWords.length) * 10;
+    }
+
+    // --- 6. LOGIC GHI ÂM (Gần như giữ nguyên) ---
+    recordBtn.addEventListener('click', () => {
+        if (!recognition) {
+            alert("Lỗi: Trình duyệt không hỗ trợ nhận diện giọng nói. Vui lòng dùng Chrome/Edge.");
+            return;
+        }
+
+        if (recordBtn.classList.contains('recording')) {
+            recognition.stop();
+            recordBtn.classList.remove('recording');
+            recordBtn.textContent = 'Processing...';
+            recordBtn.disabled = true;
+        } else {
+            try {
+                recognition.start();
+                recordBtn.classList.add('recording');
+                recordBtn.textContent = 'Listening... (Click to stop)';
+                resultText.textContent = '...';
+                scoreDisplay.textContent = '';
+            } catch (e) {
+                console.warn("Lỗi bắt đầu ghi âm:", e.message);
+                recordBtn.classList.remove('recording');
+            }
+        }
+    });
+
+    if (recognition) {
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            resultText.textContent = `You said: "${transcript}"`; // Đổi sang Tiếng Anh
+
+            const originalText = textToRead.textContent;
+            const score = calculateAccuracy(originalText, transcript);
+            const scoreFixed = parseFloat(score.toFixed(2));
+
+            scoreDisplay.textContent = `Score: ${scoreFixed} / 10`;
+            recordBtn.textContent = 'Click to speak';
+            recordBtn.disabled = false;
+
+            if (scoreFixed > 9.2) {
+                scoreDisplay.style.color = '#2ecc71';
+                alert(`Excellent! You passed level ${currentLevel} with ${scoreFixed} points!`);
+                reportGameWin(currentLevel, scoreFixed);
+
+                // THAY ĐỔI: TỔNG CẤP ĐỘ LÀ 100
+                if (currentLevel === unlockedLevel && unlockedLevel < 100) {
+                    unlockedLevel++;
+                }
+
+                setTimeout(() => {
+                    backToLevelsBtn.click();
+                }, 1500);
+
+            } else {
+                scoreDisplay.style.color = '#e74c3c';
+                alert(`Try again! You need 9.2 points to pass. Keep practicing!`);
+            }
+        };
+
+        recognition.onerror = (event) => {
+            if (event.error === 'no-speech') {
+                resultText.textContent = 'No speech detected. Please try again.';
+            } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                alert('ERROR: Microphone permission denied. Please click the 🔒 icon in the address bar and "Allow" the microphone.');
+            } else {
+                alert(`Recording error: ${event.error}. Please try again.`);
+            }
+            recordBtn.classList.remove('recording');
+            recordBtn.textContent = 'Click to speak';
+            recordBtn.disabled = false;
+        };
+
+        recognition.onspeechend = () => {
+            if (recordBtn.classList.contains('recording')) {
+                recognition.stop();
+                recordBtn.classList.remove('recording');
+                recordBtn.textContent = 'Processing...';
+                recordBtn.disabled = true;
+            }
+        };
+    }
+
+<script src="/socket.io/socket.io.js"></script>
+    <script src="global-client.js"></script>
+
+    // --- 7. KHỞI CHẠY ---
+    createLevelButtons();
+    fetchProgress();
+
+</script>

@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Cờ Caro Online</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .game-wrapper { max-width: fit-content; margin: 20px auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .caro-board { display: grid; border: 2px solid #333; width: fit-content; margin: 20px auto; position: relative; }
+        .caro-board.game-over { pointer-events: none; opacity: 0.7; }
+        .cell { width: 30px; height: 30px; border: 1px solid #ccc; cursor: pointer; font-size: 24px; user-select: none; font-weight: bold; display: flex; justify-content: center; align-items: center; }
+        .cell:hover { background-color: #f0f0f0; }
+        .cell.X { color: #3498db; }
+        .cell.O { color: #e74c3c; }
+        .game-status { font-size: 1.2rem; font-weight: bold; }
+        #player-info { color: #8e44ad; }
+        .mode-selection-container select, .mode-selection-container button { padding: 10px; font-family: 'Baloo 2', cursive; font-size: 1rem; border-radius: 8px; margin: 0 5px; }
+        .winning-line { position: absolute; background-color: rgba(255, 0, 0, 0.5); pointer-events: none; }
+        #ai-level-select option:disabled { color: #aaa; }
+    </style>
+</head>
+<body class="challenge-arena-bg">
+    <h1 class="page-header header-challenge">⭕❌ Cờ Caro ⭕❌</h1>
+    
+    <div class="game-wrapper" id="mode-selection">
+        <h2>Chọn Chế Độ Chơi</h2>
+        <div class="mode-selection-container">
+            <h3>Đấu với Máy</h3>
+            <select id="ai-level-select">
+                <option>Đang tải cấp độ...</option>
+            </select>
+            <select id="board-size-select">
+                <option value="15">Bàn 15x15</option>
+                <option value="20" selected>Bàn 20x20</option>
+            </select>
+            <button id="play-ai-btn" class="back-button" style="margin-top: 0;">Bắt đầu</button>
+        </div>
+        <hr style="margin: 30px 0;">
+        <div class="mode-selection-container">
+            <h3>Đấu Online (Bàn 20x20)</h3>
+            <button id="play-online-btn" class="back-button" style="margin-top: 0;">Tìm Trận</button>
+        </div>
+    </div>
+
+    <div class="game-wrapper" id="game-board" style="display: none;">
+        <div class="game-status">
+            <p id="player-info"></p>
+            <p id="status">Đến lượt bạn</p>
+        </div>
+        <div class="caro-board" id="caro-board"></div>
+        <button id="back-to-menu-btn" class="back-button" style="margin: 20px auto 0 auto;">Về Menu</button>
+    </div>
+    <a href="choi-co.html" class="back-button" id="back-to-hub-btn">Về Sảnh Chờ</a>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const boardEl = document.getElementById('caro-board');
+        const statusEl = document.getElementById('status');
+        const playerInfoEl = document.getElementById('player-info');
+        const modeSelection = document.getElementById('mode-selection');
+        const gameBoard = document.getElementById('game-board');
+        const levelSelect = document.getElementById('ai-level-select');
+        const sizeSelect = document.getElementById('board-size-select');
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+        const backToHubBtn = document.getElementById('back-to-hub-btn');
+
+        // --- THAY ĐỔI: Gỡ bỏ LocalStorage ---
+        // const CARO_PROGRESS_KEY = 'caroUnlockedLevel'; // <-- ĐÃ XÓA
+        let unlockedLevel = 1; // Mặc định là 1
+        
+        let size = 20, board = [], playerSymbol = 'X', aiSymbol = 'O';
+        let isMyTurn = true, gameOver = false, isOnlineMode = false, socket = null, roomName = '';
+        let aiLevel = 1, movesCount = 0;
+
+        // --- HỆ THỐNG ĐIỂM VÀ CẤP ĐỘ (ĐÃ CẬP NHẬT) ---
+        async function reportGameWin(type, level = 0) {
+            try {
+                const response = await fetch('/api/game/caro-win', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type, level })
+                });
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('Lỗi báo cáo chiến thắng:', errorData.message);
+                    if (response.status === 401) {
+                         alert('Bạn cần đăng nhập để được ghi nhận điểm thưởng!');
+                    }
+                }
+            } catch (error) {
+                console.error('Lỗi khi gửi báo cáo chiến thắng:', error);
+            }
+        }
+        
+        // --- THAY ĐỔI: Gỡ bỏ loadProgress/saveProgress bằng localStorage ---
+        // function loadProgress() { ... } // <-- ĐÃ XÓA
+        // function saveProgress() { ... } // <-- ĐÃ XÓA
+
+        // --- THAY ĐỔI: Hàm mới để lấy cấp độ từ server ---
+        async function fetchProgress() {
+            try {
+                const response = await fetch('/api/user/progress');
+                if (!response.ok) {
+                    if(response.status === 401) console.log('Chưa đăng nhập, dùng cấp độ mặc định.');
+                    return;
+                }
+                const progress = await response.json();
+                unlockedLevel = progress.caroLevel; // Lấy cấp độ từ database
+            } catch (error) {
+                console.error('Lỗi khi tải tiến độ:', error);
+            } finally {
+                updateLevelSelector(); // Hiển thị nút sau khi tải xong (hoặc lỗi)
+            }
+        }
+
+        function updateLevelSelector() {
+            levelSelect.innerHTML = '';
+            for (let i = 1; i <= 60; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = `Cấp ${i}`;
+                if (i > unlockedLevel) {
+                    option.disabled = true;
+                    option.textContent += ' (Khóa)';
+                }
+                levelSelect.appendChild(option);
+            }
+            levelSelect.value = Math.min(unlockedLevel, 60); // Chọn cấp độ cao nhất đã mở
+        }
+        
+        // --- LOGIC GAME (Giữ nguyên) ---
+        function initGame(boardSize) {
+            size = boardSize;
+            board = Array(size).fill(null).map(() => Array(size).fill(null));
+            gameOver = false;
+            movesCount = 0;
+            isMyTurn = playerSymbol === 'X';
+            boardEl.classList.remove('game-over');
+            drawBoard();
+            modeSelection.style.display = 'none';
+            backToHubBtn.style.display = 'none';
+            gameBoard.style.display = 'block';
+        }
+
+        function drawBoard() {
+            boardEl.innerHTML = '';
+            boardEl.style.gridTemplateColumns = `repeat(${size}, 30px)`;
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    if (board[r][c]) {
+                        cell.textContent = board[r][c];
+                        cell.classList.add(board[r][c]);
+                    }
+                    cell.addEventListener('click', handleCellClick);
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(event) {
+            if (gameOver || !isMyTurn) return;
+            const row = parseInt(event.target.dataset.row);
+            const col = parseInt(event.target.dataset.col);
+            if (board[row][col]) return;
+
+            makeMove(row, col, playerSymbol);
+
+            if (isOnlineMode && !gameOver) {
+                socket.emit('move', { room: roomName, move: { row, col, symbol: playerSymbol } });
+            } else if (!isOnlineMode && !gameOver) {
+                isMyTurn = false;
+                statusEl.textContent = 'Máy đang suy nghĩ...';
+                setTimeout(aiMove, 200 + Math.random() * 300);
+            }
+        }
+
+        function makeMove(row, col, symbol) {
+            if (board[row][col] || gameOver) return;
+
+            board[row][col] = symbol;
+            movesCount++;
+            const cellEl = boardEl.querySelector(`[data-row='${row}'][data-col='${col}']`);
+            if (cellEl) {
+                cellEl.textContent = symbol;
+                cellEl.classList.add(symbol);
+            }
+            
+            const winInfo = checkWin(row, col, symbol);
+            if (winInfo) {
+                gameOver = true;
+                boardEl.classList.add('game-over');
+                drawWinningLine(winInfo);
+                const isPlayerWinner = symbol === playerSymbol;
+                const winnerText = isOnlineMode ? (isPlayerWinner ? 'Bạn' : 'Đối thủ') : (isPlayerWinner ? 'Bạn' : 'Máy');
+                statusEl.textContent = `${winnerText} đã thắng!`;
+                
+                if (isPlayerWinner) {
+                    if (isOnlineMode) {
+                        reportGameWin('online');
+                    } else {
+                        reportGameWin('ai', aiLevel);
+                        
+                        // --- THAY ĐỔI: Logic mở khóa giờ chỉ ở client (để hiện ngay) ---
+                        if (aiLevel === unlockedLevel && unlockedLevel < 60) {
+                            unlockedLevel++; // Tăng tạm thời ở client
+                            updateLevelSelector(); // Vẽ lại nút ngay
+                            setTimeout(() => alert(`Chúc mừng! Bạn đã mở khóa Cấp ${unlockedLevel}!`), 200);
+                        }
+                    }
+                }
+            } else if (movesCount === size * size) {
+                gameOver = true;
+                boardEl.classList.add('game-over');
+                statusEl.textContent = 'Ván cờ hòa!';
+            } else {
+                isMyTurn = !isMyTurn;
+                updateStatusText();
+            }
+        }
+        
+        function updateStatusText() {
+            if (gameOver) return;
+            const turnText = (isOnlineMode ? (isMyTurn ? 'bạn' : 'đối thủ') : (isMyTurn ? 'bạn' : 'Máy'));
+            statusEl.textContent = `Đến lượt ${turnText}`;
+        }
+
+        function checkWin(r, c, symbol) {
+            const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+            for (const [dr, dc] of directions) {
+                let count = 1;
+                let line = [{r, c}];
+                for (let i = 1; i < 5; i++) {
+                    const nr = r + dr * i, nc = c + dc * i;
+                    if (nr >= 0 && nr < size && nc >= 0 && nc < size && board[nr][nc] === symbol) { count++; line.push({r: nr, c: nc}); } else break;
+                }
+                for (let i = 1; i < 5; i++) {
+                    const nr = r - dr * i, nc = c - dc * i;
+                    if (nr >= 0 && nr < size && nc >= 0 && nc < size && board[nr][nc] === symbol) { count++; line.push({r: nr, c: nc}); } else break;
+                }
+                if (count >= 5) return line;
+            }
+            return null;
+        }
+
+        function drawWinningLine(line) {
+             line.sort((a,b) => (a.r === b.r) ? a.c - b.c : a.r - b.r);
+             const first = line[0], last = line[line.length - 1];
+             const cellEl = boardEl.querySelector('.cell');
+             if (!cellEl) return;
+             const cellWidth = cellEl.offsetWidth;
+             const lineEl = document.createElement('div');
+             lineEl.className = 'winning-line';
+             const x1 = first.c * cellWidth + cellWidth / 2, y1 = first.r * cellWidth + cellWidth / 2;
+             const x2 = last.c * cellWidth + cellWidth / 2, y2 = last.r * cellWidth + cellWidth / 2;
+             const length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2) + 5;
+             const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+             lineEl.style.width = `${length}px`;
+             lineEl.style.height = '5px';
+             lineEl.style.top = `${y1 - 2.5}px`;
+             lineEl.style.left = `${x1}px`;
+             lineEl.style.transformOrigin = '0 0';
+             lineEl.style.transform = `rotate(${angle}deg)`;
+             boardEl.appendChild(lineEl);
+        }
+        
+        function aiMove() {
+            if (gameOver) return;
+            const bestMove = findBestMove();
+            if (bestMove) {
+                makeMove(bestMove.row, bestMove.col, aiSymbol);
+            } else {
+                let row, col;
+                do { row = Math.floor(Math.random() * size); col = Math.floor(Math.random() * size); } while (board[row][col]);
+                makeMove(row, col, aiSymbol);
+            }
+        }
+        
+        function findBestMove() {
+            const attackScore = [0, 1, 9, 81, 729];
+            const defenseScore = [0, 2, 18, 162, 1458];
+            let bestScore = -Infinity;
+            let move = null;
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (!board[r][c]) {
+                        board[r][c] = aiSymbol;
+                        let score = evaluatePosition(r, c, aiSymbol, attackScore) * (1 + aiLevel / 10);
+                        if (checkWin(r, c, aiSymbol)) score = Infinity;
+                        board[r][c] = playerSymbol;
+                        score += evaluatePosition(r, c, playerSymbol, defenseScore);
+                         if (checkWin(r, c, playerSymbol)) score = 1e9;
+                        board[r][c] = null;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            move = { row: r, col: c };
+                        }
+                    }
+                }
+            }
+            return move;
+        }
+
+        function evaluatePosition(r, c, symbol, scoreTable) {
+             let totalScore = 0;
+             const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+             for (const [dr, dc] of directions) {
+                 let consecutive = 0;
+                 let openEnds = 0;
+                 for(let i=1; i<5; i++){
+                     const nr = r + dr*i, nc = c + dc*i;
+                     if(nr>=0 && nr<size && nc>=0 && nc<size && board[nr][nc] === symbol) consecutive++;
+                     else { if(nr>=0 && nr<size && nc>=0 && nc<size && !board[nr][nc]) openEnds++; break; }
+                 }
+                 for(let i=1; i<5; i++){
+                     const nr = r - dr*i, nc = c - dc*i;
+                     if(nr>=0 && nr<size && nc>=0 && nc<size && board[nr][nc] === symbol) consecutive++;
+                     else { if(nr>=0 && nr<size && nc>=0 && nc<size && !board[nr][nc]) openEnds++; break; }
+                 }
+                 if (consecutive > 0) totalScore += scoreTable[consecutive] * (openEnds + 1);
+             }
+             return totalScore;
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('play-ai-btn').addEventListener('click', () => {
+            isOnlineMode = false;
+            playerSymbol = 'X';
+            aiSymbol = 'O';
+            aiLevel = parseInt(levelSelect.value);
+            const boardSize = parseInt(sizeSelect.value);
+            playerInfoEl.textContent = `Đấu với Máy (Cấp ${aiLevel}) - Bạn là quân X.`;
+            initGame(boardSize);
+            statusEl.textContent = 'Đến lượt bạn';
+        });
+
+        document.getElementById('play-online-btn').addEventListener('click', () => {
+            isOnlineMode = true;
+            playerInfoEl.textContent = 'Đang tìm đối thủ...';
+            statusEl.textContent = 'Vui lòng chờ';
+            modeSelection.style.display = 'none';
+            backToHubBtn.style.display = 'none';
+            gameBoard.style.display = 'block';
+
+            if (socket) socket.disconnect();
+            socket = io(undefined, { transports: ['websocket'] });
+
+            socket.on('connect', () => {
+                console.log('Đã kết nối server, đang tìm trận...');
+                socket.emit('findMatch', 'caro');
+            });
+            
+            socket.on('waitingForOpponent', () => {
+                statusEl.textContent = 'Đang chờ đối thủ...';
+            });
+
+            socket.on('matchFound', (data) => {
+                roomName = data.room;
+                playerSymbol = (data.role === 'w') ? 'X' : 'O';
+                aiSymbol = (playerSymbol === 'X') ? 'O' : 'X';
+                isMyTurn = (playerSymbol === 'X');
+                playerInfoEl.textContent = `Đấu Online - Bạn là quân ${playerSymbol}.`;
+                initGame(20);
+                updateStatusText();
+            });
+
+            socket.on('opponentMove', (move) => {
+                makeMove(move.row, move.col, aiSymbol);
+            });
+
+            socket.on('opponentLeft', () => {
+                if (gameOver) return;
+                gameOver = true;
+                boardEl.classList.add('game-over');
+                statusEl.textContent = 'Đối thủ đã thoát. Bạn thắng!';
+                reportGameWin('opponentLeft');
+            });
+
+            socket.on('disconnect', () => {
+                if (gameOver) return;
+                statusEl.textContent = 'Mất kết nối với server.';
+            });
+        });
+        
+        backToMenuBtn.addEventListener('click', () => {
+             if (isOnlineMode && socket) socket.disconnect();
+             gameBoard.style.display = 'none';
+             backToHubBtn.style.display = 'inline-block';
+             modeSelection.style.display = 'block';
+             // --- THAY ĐỔI: Tải lại cấp độ từ server khi quay về menu ---
+             fetchProgress();
+        });
+        
+        // --- THAY ĐỔI: Chạy hàm tải cấp độ khi vào trang ---
+        fetchProgress();
+    </script>
+</body>
+</html>

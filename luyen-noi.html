@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luyện Nói - 30 Cấp Độ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* (Toàn bộ style giữ nguyên, không thay đổi) */
+        .speech-container { max-width: 800px; margin: 20px auto; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .level-selection { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+        .level-btn {
+            padding: 10px 15px; font-size: 1rem; margin: 5px; cursor: pointer; border: 2px solid #ccc;
+            background-color: #f1f1f1; border-radius: 8px; font-family: 'Baloo 2', cursive;
+        }
+        .level-btn.unlocked { border-color: #2ecc71; background-color: #e8f8ef; }
+        .level-btn.unlocked:hover { background-color: #d1f0e0; }
+        .level-btn:disabled { background-color: #e9e9e9; color: #aaa; cursor: not-allowed; border-color: #ddd; }
+        #game-area { display: none; text-align: center; }
+        #text-to-read {
+            font-size: 1.5rem; line-height: 1.6; background: #f9f9f9; padding: 20px;
+            border-radius: 10px; margin-bottom: 20px; border: 2px dashed #ddd;
+        }
+        #record-btn {
+            padding: 15px 30px; font-size: 1.2rem; background-color: #e74c3c; color: white;
+            border: none; border-radius: 10px; cursor: pointer; transition: background-color 0.3s;
+        }
+        #record-btn.recording { background-color: #c0392b; animation: pulse-red 1s infinite; }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+        #result-text { font-size: 1.2rem; margin-top: 15px; min-height: 50px; }
+        #score-display { font-size: 2rem; font-weight: bold; color: #3498db; }
+    </style>
+</head>
+<body class="creative-city-bg">
+    <h1 class="page-header header-creative">🎤 Luyện Nói 🎤</h1>
+
+    <div class="speech-container" id="level-selection-area">
+        <h2>Chọn Cấp Độ</h2>
+        <div id="level-buttons" class="level-selection">
+            </div>
+        <div id="speech-error-warning" style="display: none; color: red; font-weight: bold; margin-top: 15px; text-align: center;">
+            Trình duyệt của bạn không hỗ trợ Luyện Nói. Vui lòng dùng Chrome hoặc Edge mới nhất.
+        </div>
+        <div id="login-warning" style="display: none; color: red; font-weight: bold; margin-top: 15px; text-align: center;">
+            Bạn phải <a href="/login.html">Đăng Nhập</a> để chơi và lưu cấp độ.
+        </div>
+    </div>
+
+    <div class="speech-container" id="game-area" style="display: none;">
+        <h2 id="level-title">Cấp độ 1</h2>
+        <p>Hãy đọc to và rõ ràng đoạn văn dưới đây:</p>
+        <div id="text-to-read"></div>
+        
+        <button id="record-btn" class="back-button">Nhấn để nói</button>
+        
+        <div id="result-text"></div>
+        <div id="score-display"></div>
+        <button id="back-to-levels-btn" class="back-button" style="margin-top: 20px;">Quay lại</button>
+    </div>
+
+    <a href="thanh-pho-sang-tao.html" class="back-button">Về Thành Phố Sáng Tạo</a>
+
+    <script>
+        // --- 1. KIỂM TRA TRÌNH DUYỆT ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition; 
+        
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'vi-VN';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+        } else {
+            document.getElementById('speech-error-warning').style.display = 'block';
+        }
+        // --- 2. KHO DỮ LIỆU BÀI ĐỌC (ĐÃ CẬP NHẬT ĐẦY ĐỦ 30 CẤP) ---
+        const levels = [
+            // Cấp 1-10 (Ngắn)
+            { id: 1, text: "Uống nước nhớ nguồn. Ăn quả nhớ kẻ trồng cây." },
+            { id: 2, text: "Bầu trời hôm nay thật trong xanh. Những đám mây trắng trôi lững lờ." },
+            { id: 3, text: "Một cây làm chẳng nên non, ba cây chụm lại nên hòn núi cao." },
+            { id: 4, text: "Trường học là ngôi nhà thứ hai của em, nơi có thầy cô và bạn bè." },
+            { id: 5, text: "Việt Nam đất nước ta ơi, mênh mông biển lúa đâu trời đẹp hơn." },
+            { id: 6, text: "Bé rất thích đọc sách. Sách mở ra những chân trời kiến thức mới." },
+            { id: 7, text: "Gia đình là nơi cuộc sống bắt đầu và tình yêu không bao giờ kết thúc." },
+            { id: 8, text: "Công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra." },
+            { id: 9, text: "Em hứa sẽ luôn chăm ngoan, học giỏi, vâng lời ông bà, cha mẹ và thầy cô." },
+            { id: 10, text: "Chúng em là tương lai của đất nước. Chúng em sẽ cố gắng xây dựng tổ quốc ngày càng giàu đẹp." },
+            
+            // Cấp 11-30 (Dài)
+            { id: 11, text: "Trái Đất là hành tinh thứ ba tính từ Mặt Trời và là hành tinh duy nhất trong vũ trụ mà chúng ta biết có sự sống. Bề mặt Trái Đất được bao phủ bởi 71% là nước, chủ yếu là các đại dương. Phần còn lại là đất liền. Trái Đất có một bầu khí quyển dày, bảo vệ chúng ta khỏi bức xạ mặt trời có hại và giúp duy trì nhiệt độ ổn định. Bầu khí quyển này chứa oxy, rất quan trọng cho sự sống của động vật và con người. Chúng ta sống trên lớp vỏ của Trái Đất, một lớp đá mỏng. Bên dưới lớp vỏ là lớp phủ nóng chảy, và ở trung tâm là lõi sắt. Trái Đất quay quanh Mặt Trời, mất khoảng 365 ngày để hoàn thành một vòng, tạo ra các mùa. Nó cũng tự quay quanh trục của mình, mất 24 giờ, tạo ra ngày và đêm. Mặt Trăng là vệ tinh tự nhiên của Trái Đất, quay quanh hành tinh của chúng ta và gây ra thủy triều. Việc bảo vệ môi trường Trái Đất là trách nhiệm của mỗi người, để giữ gìn ngôi nhà chung này cho các thế hệ tương lai. Chúng ta cần giảm thiểu ô nhiễm, tiết kiệm tài nguyên và bảo vệ các loài động vật hoang dã." },
+            { id: 12, text: "Rừng đóng một vai trò vô cùng quan trọng đối với cuộc sống trên Trái Đất. Rừng được ví như lá phổi xanh của hành tinh, giúp hấp thụ khí cacbonic, một loại khí nhà kính, và thải ra oxy, duy trì sự sống. Rừng cũng là nơi cư trú của hàng triệu loài động vật và thực vật, góp phần duy trì đa dạng sinh học. Nhiều loài trong số này rất quý hiếm và không thể tìm thấy ở bất kỳ nơi nào khác. Ngoài ra, rừng còn giúp điều hòa khí hậu, làm giảm nhiệt độ bề mặt và tăng độ ẩm. Hệ thống rễ cây phức tạp của rừng giúp giữ đất, ngăn chặn xói mòn và giảm nguy cơ lũ lụt, sạt lở. Rừng cung cấp cho con người nhiều tài nguyên quý giá như gỗ, dược liệu và thực phẩm. Tuy nhiên, nạn phá rừng đang diễn ra nghiêm trọng trên toàn cầu. Chúng ta cần phải nhận thức rõ tầm quan trọng của rừng và chung tay bảo vệ. Các biện pháp như trồng cây gây rừng, ngăn chặn khai thác gỗ trái phép và sử dụng tài nguyên một cách bền vững là vô cùng cần thiết để bảo vệ lá phổi xanh của nhân loại." },
+            { id: 13, text: "Hệ Mặt Trời là một hệ thống thiên thể nằm trong Dải Ngân Hà, bao gồm Mặt Trời ở trung tâm và tám hành tinh quay quanh nó. Tám hành tinh này, theo thứ tự từ gần Mặt Trời nhất, là Sao Thủy, Sao Kim, Trái Đất, Sao Hỏa, Sao Mộc, Sao Thổ, Sao Thiên Vương và Sao Hải Vương. Sao Mộc là hành tinh lớn nhất, trong khi Sao Thủy là hành tinh nhỏ nhất. Bốn hành tinh đầu tiên, gọi là các hành tinh đất, chủ yếu được cấu tạo từ đá và kim loại. Bốn hành tinh còn lại, gọi là các hành tinh khí khổng lồ, lớn hơn nhiều và chủ yếu được cấu tạo từ khí hydro và heli. Ngoài các hành tinh, Hệ Mặt Trời còn chứa vô số các vật thể nhỏ khác. Vành đai tiểu hành tinh, nằm giữa Sao Hỏa và Sao Mộc, chứa hàng triệu tảng đá. Vành đai Kuiper, nằm ngoài quỹ đạo của Sao Hải Vương, là nơi chứa các vật thể băng giá, bao gồm cả các hành tinh lùn như Sao Diêm Vương. Mặt Trời, ngôi sao trung tâm, chiếm 99.8% tổng khối lượng của toàn bộ hệ thống và cung cấp ánh sáng, nhiệt năng duy trì sự sống trên Trái Đất." },
+            { id: 14, text: "Nước là nguồn tài nguyên thiết yếu cho mọi sự sống. Cơ thể con người chứa khoảng 60% là nước. Chúng ta cần nước để uống, để tiêu hóa thức ăn, điều hòa thân nhiệt và vận chuyển chất dinh dưỡng. Thực vật cần nước để quang hợp, quá trình tạo ra oxy mà chúng ta hít thở. Động vật cũng không thể tồn tại nếu thiếu nước. Vòng tuần hoàn của nước là một chu kỳ không bao giờ kết thúc. Nước từ đại dương, sông ngòi và hồ bốc hơi lên, tạo thành mây. Khi mây trở nên nặng, nước rơi trở lại mặt đất dưới dạng mưa hoặc tuyết. Nước mưa thấm xuống đất, bổ sung cho nguồn nước ngầm, hoặc chảy ra sông suối và quay trở lại đại dương. Quá trình này giúp làm sạch và phân phối lại nguồn nước. Tuy nhiên, nguồn nước sạch đang ngày càng khan hiếm do ô nhiễm và biến đổi khí hậu. Các nhà máy thải ra hóa chất độc hại, rác thải nhựa tràn ngập đại dương. Chúng ta phải hành động ngay lập tức. Tiết kiệm nước trong sinh hoạt hàng ngày và giữ gìn vệ sinh nguồn nước là cách tốt nhất để bảo vệ tài nguyên quý giá này cho chính chúng ta." },
+            { id: 15, text: "Câu chuyện Rùa và Thỏ là một bài học kinh điển về sự kiên trì và khiêm tốn. Ngày xửa ngày xưa, có một con Thỏ luôn khoe khoang về tốc độ của mình. Nó chế nhạo Rùa vì sự chậm chạp. Một ngày nọ, Rùa thách Thỏ thi chạy. Thỏ cười lớn và chấp nhận lời thách thức. Cuộc đua bắt đầu. Thỏ ngay lập tức phóng như bay và bỏ xa Rùa một quãng đường dài. Tự tin rằng mình sẽ thắng, Thỏ quyết định dừng lại nghỉ ngơi dưới một bóng cây. Nó nghĩ: Rùa còn lâu mới đuổi kịp, mình chợp mắt một lát cũng không sao. Thế rồi, Thỏ ngủ thiếp đi. Trong khi đó, Rùa vẫn kiên nhẫn, chậm rãi bước từng bước một. Rùa không hề dừng lại, cứ cần mẫn tiến về phía trước. Khi Thỏ tỉnh dậy, nó hoảng hốt nhận ra Rùa đã gần về đích. Thỏ vội vàng chạy hết sức nhưng đã quá muộn. Rùa đã cán đích trước và giành chiến thắng trong sự ngỡ ngàng của Thỏ. Câu chuyện dạy chúng ta rằng: Chậm mà chắc còn hơn nhanh mà ẩu. Sự kiên trì và bền bỉ sẽ dẫn đến thành công, trong khi sự kiêu ngạo và chủ quan sẽ dẫn đến thất bại." },
+            { id: 16, text: 'Thành Cổ Loa, tọa lạc tại huyện Đông Anh, Hà Nội ngày nay, là một di tích lịch sử và kiến trúc quan trọng, gắn liền với hai nhà nước cổ đại của Việt Nam. Đầu tiên, nó là kinh đô của nhà nước Âu Lạc dưới thời An Dương Vương vào thế kỷ thứ ba trước Công nguyên. Sau đó, nó trở thành kinh đô của nhà nước Vạn Xuân dưới thời Ngô Quyền sau chiến thắng Bạch Đằng lừng lẫy. Tên gọi Cổ Loa, nghĩa là "Thành Ốc", bắt nguồn từ cấu trúc độc đáo của nó. Thành được xây dựng với ba vòng thành đất hình xoắn ốc. Vòng ngoài cùng có chu vi khoảng tám ki-lô-mét, vòng giữa khoảng sáu ki-lô-mét rưỡi, và vòng trong cùng khoảng một ki-lô-mét sáu. Giữa các vòng thành là những hào nước sâu, vừa là tuyến phòng thủ, vừa là đường giao thông thủy. Cấu trúc này biến Cổ Loa thành một pháo đài quân sự gần như bất khả xâm phạm vào thời bấy giờ. Huyền thoại kể rằng An Dương Vương đã được thần Kim Quy giúp đỡ xây thành và chế tạo nỏ thần, có thể bắn một lúc hàng ngàn mũi tên đồng. Ngày nay, Cổ Loa là một di sản văn hóa quý giá, thu hút du khách đến tham quan và tìm hiểu về lịch sử dựng nước và giữ nước của dân tộc.'},
+            { id: 17, text: "Đa dạng sinh học là thuật ngữ chỉ sự phong phú của mọi dạng sống trên Trái Đất, từ các vi sinh vật nhỏ bé, các loài nấm, thực vật, đến các loài động vật phức tạp, bao gồm cả con người. Nó cũng bao gồm sự đa dạng về gen di truyền trong mỗi loài và sự đa dạng của các hệ sinh thái, như rừng nhiệt đới, rạn san hô, và sa mạc. Sự đa dạng này là kết quả của hàng tỷ năm tiến hóa. Mỗi loài, dù lớn hay nhỏ, đều có một vai trò riêng trong hệ sinh thái. Ví dụ, ong bướm giúp thụ phấn cho hoa, tạo ra trái cây và hạt giống. Các vi sinh vật trong đất giúp phân hủy chất thải, làm giàu chất dinh dưỡng cho cây trồng. Rừng ngập mặn bảo vệ bờ biển khỏi bão và sóng thần. Đa dạng sinh học mang lại cho con người vô số lợi ích, từ không khí sạch, nước uống, lương thực, cho đến các loại thuốc chữa bệnh. Tuy nhiên, các hoạt động của con người như phá rừng, ô nhiễm môi trường và biến đổi khí hậu đang làm suy giảm đa dạng sinh học với tốc độ đáng báo động. Bảo vệ đa dạng sinh học không chỉ là bảo vệ thiên nhiên, mà còn là bảo vệ tương lai của chính loài người." },
+            { id: 18, text: "Văn Miếu – Quốc Tử Giám không chỉ là một di tích lịch sử nổi tiếng của Hà Nội mà còn là biểu tượng cho truyền thống hiếu học của dân tộc Việt Nam. Được xây dựng vào năm 1070 dưới thời vua Lý Thánh Tông, ban đầu nơi đây chỉ thờ Khổng Tử, các bậc hiền triết Nho giáo và là nơi học tập của thái tử. Đến năm 1076, vua Lý Nhân Tông cho lập thêm Quốc Tử Giám ngay bên cạnh, ban đầu chỉ dành cho con em hoàng gia và quý tộc. Về sau, trường mở rộng cửa đón nhận cả những học trò xuất sắc trong dân gian. Văn Miếu – Quốc Tử Giám được coi là trường đại học đầu tiên của Việt Nam. Quần thể kiến trúc này bao gồm nhiều hạng mục như Hồ Văn, cổng Văn Miếu, Khuê Văn Các, giếng Thiên Quang, và 82 tấm bia tiến sĩ. Đặc biệt, Khuê Văn Các, hay Gác Sao Khuê, đã trở thành biểu tượng của thủ đô Hà Nội. 82 tấm bia đá khắc tên các tiến sĩ đỗ đạt từ năm 1442 đến năm 1779, được đặt trên lưng rùa đá. Những tấm bia này là minh chứng sống động cho tinh thần tôn sư trọng đạo và sự coi trọng nhân tài của các triều đại phong kiến Việt Nam." },
+            { id: 19, text: "Ngày xửa ngày xưa, ở một làng nọ, có một cậu bé tên là Chử Đồng Tử. Cậu mồ côi mẹ sớm, sống cùng cha trong một túp lều tranh. Gia cảnh của hai cha con vô cùng nghèo khó, đến nỗi họ chỉ có chung một chiếc khố. Mỗi khi có việc ra ngoài, người cha lại nhường khố cho con. Khi người cha lâm bệnh nặng, ông gọi con lại và dặn: Con hãy giữ lại chiếc khố mà mặc, đừng để cha chết trần. Nhưng Chử Đồng Tử rất hiếu thảo, cậu không nỡ để cha chịu lạnh. Cậu đã dùng chiếc khố duy nhất đó để khâm liệm cho cha, còn mình thì chịu cảnh không quần áo, kiếm sống bằng cách ban ngày ngâm mình dưới nước bắt cá, ban đêm mới lên bờ. Một hôm, công chúa Tiên Dung, con gái vua Hùng, du ngoạn trên sông. Thấy cảnh đẹp, công chúa cho thuyền dừng lại và sai người quây màn ở một bãi cát để tắm. Chử Đồng Tử đang bắt cá gần đó, thấy thuyền rồng, hoảng sợ vội vùi mình vào cát để trốn. Thật tình cờ, công chúa lại chọn đúng chỗ cậu đang trốn để dội nước tắm. Nước trôi làm lộ ra thân hình Chử Đồng Tử. Công chúa vô cùng ngạc nhiên, và sau khi nghe cậu kể về hoàn cảnh của mình, nàng đã cảm động và cho rằng đây là duyên trời định. Nàng quyết định kết hôn cùng Chử Đồng Tử." },
+            { id: 20, text: "Ánh sáng là một dạng năng lượng bức xạ mà mắt người có thể nhìn thấy. Nó di chuyển dưới dạng sóng với tốc độ cực kỳ nhanh, khoảng 300.000 ki-lô-mét mỗi giây trong chân không. Đây là tốc độ nhanh nhất mà con người từng biết đến. Ánh sáng trắng mà chúng ta thấy từ Mặt Trời thực chất là sự kết hợp của nhiều màu sắc khác nhau, giống như màu sắc của cầu vồng: đỏ, cam, vàng, lục, lam, chàm, tím. Chúng ta có thể thấy điều này khi ánh sáng mặt trời đi qua một lăng kính hoặc qua những giọt nước mưa, tạo nên hiện tượng cầu vồng. Mọi vật chúng ta nhìn thấy đều là nhờ có ánh sáng. Khi ánh sáng chiếu vào một vật thể, vật thể đó sẽ phản xạ lại một phần ánh sáng. Mắt chúng ta thu nhận ánh sáng phản xạ này và não bộ sẽ xử lý nó thành hình ảnh. Màu sắc của vật thể mà chúng ta thấy chính là màu của ánh sáng mà nó phản xạ lại. Ví dụ, một chiếc lá có màu xanh lục vì nó hấp thụ tất cả các màu khác và chỉ phản xạ lại màu xanh lục. Nếu một vật phản xạ tất cả các màu, ta thấy nó màu trắng. Nếu nó hấp thụ tất cả, ta thấy nó màu đen." },
+            { id: 21, text: "Sự tích Thánh Gióng là một trong những truyền thuyết hào hùng nhất của dân tộc ta, kể về người anh hùng làng Gióng đánh đuổi giặc Ân xâm lược. Truyện kể rằng, vào đời vua Hùng Vương thứ sáu, ở làng Gióng có hai vợ chồng ông lão chăm chỉ làm lụng mà vẫn chưa có con. Một hôm, bà lão ra đồng, thấy một vết chân to lạ thường, bà ướm thử chân mình vào, không ngờ về nhà liền thụ thai. Mười hai tháng sau, bà sinh ra một cậu bé khôi ngô, tuấn tú. Điều kỳ lạ là cậu bé đã lên ba tuổi mà vẫn không biết nói, biết cười, cứ đặt đâu thì nằm đấy. Bấy giờ, giặc Ân từ phương Bắc tràn vào xâm lược nước ta. Thế giặc rất mạnh. Vua Hùng lo sợ, vội cho sứ giả đi khắp nơi tìm người tài cứu nước. Khi sứ giả đến làng Gióng, nghe tiếng loa rao, cậu bé bỗng cất tiếng nói: Mẹ ơi, mẹ ra mời sứ giả vào đây cho con. Sứ giả vào, cậu bé liền bảo: Về tâu với vua, rèn cho ta một con ngựa sắt, một cái roi sắt và một áo giáp sắt, ta sẽ đánh tan lũ giặc này. Từ hôm đó, Gióng lớn nhanh như thổi, ăn bao nhiêu cũng không đủ. Cơm ăn mấy nong, cà ăn mấy niêu. Dân làng Gióng vui mừng, góp gạo thổi cơm nuôi Gióng. Giặc đã đến chân núi Trâu Sơn. Vua mang ngựa sắt, roi sắt, áo giáp sắt đến. Gióng vươn vai, biến thành một tráng sĩ cao lớn, mặc giáp, cầm roi, nhảy lên ngựa sắt. Ngựa hí vang, phun lửa. Gióng thúc ngựa xông thẳng vào trận địa, đánh giặc tan tác. Roi sắt gãy, Gióng nhổ những bụi tre bên đường làm vũ khí, quật cho giặc chết như ngả rạ. Đuổi giặc đến núi Sóc Sơn, Gióng một mình một ngựa bay thẳng lên trời. Vua Hùng nhớ ơn, phong Gióng là Phù Đổng Thiên Vương và lập đền thờ tại quê nhà." },
+            { id: 22, text: "Internet, hay còn gọi là mạng toàn cầu, là một trong những phát minh vĩ đại nhất của nhân loại, làm thay đổi hoàn toàn cách chúng ta sống, làm việc và giao tiếp. Nó là một hệ thống khổng lồ kết nối hàng tỷ máy tính và thiết bị trên khắp thế giới. Thông qua Internet, chúng ta có thể truy cập một lượng thông tin vô tận chỉ bằng vài cú nhấp chuột. Bạn có thể đọc tin tức, học trực tuyến, xem video, nghe nhạc, và tìm hiểu về bất cứ chủ đề nào bạn quan tâm. Email, tin nhắn và các mạng xã hội cho phép chúng ta kết nối với bạn bè, gia đình ở bất kỳ đâu, xóa nhòa khoảng cách địa lý. Internet cũng tạo ra một nền kinh tế số mới, nơi mọi người có thể mua sắm trực tuyến, làm việc từ xa và khởi nghiệp kinh doanh dễ dàng hơn bao giờ hết. Tuy nhiên, Internet cũng mang đến những thách thức. Thông tin sai lệch có thể lan truyền nhanh chóng, và vấn đề an ninh mạng, bảo vệ thông tin cá nhân trở nên vô cùng quan trọng. Trẻ em sử dụng Internet cần có sự giám sát của người lớn để tránh xa các nội dung xấu và nguy cơ bị bắt nạt trực tuyến. Vì vậy, sử dụng Internet một cách thông minh, an toàn và có trách nhiệm là kỹ năng cần thiết trong thế giới hiện đại." },
+            { id: 23, text: "Vịnh Hạ Long, nằm ở tỉnh Quảng Ninh, Việt Nam, là một trong những kỳ quan thiên nhiên nổi tiếng nhất thế giới. Vịnh có diện tích khoảng 1.553 ki-lô-mét vuông, bao gồm gần hai nghìn hòn đảo đá vôi lớn nhỏ, muôn hình vạn trạng. Những hòn đảo này đã được hình thành qua hàng triệu năm kiến tạo địa chất, bị nước biển và gió mưa bào mòn, tạo nên những hình thù độc đáo như hòn Gà Chọi, hòn Đỉnh Hương, hay hòn Con Cóc. Năm 1994, Vịnh Hạ Long đã được UNESCO công nhận là Di sản Thiên nhiên Thế giới lần đầu tiên nhờ vẻ đẹp thẩm mỹ đặc biệt của nó. Đến năm 2000, vịnh lại được công nhận lần thứ hai về giá trị địa chất, địa mạo. Ẩn sau vẻ đẹp hùng vĩ của các đảo đá là những hang động tuyệt đẹp như hang Sửng Sốt, động Thiên Cung và hang Đầu Gỗ. Bên trong các hang động này là vô số nhũ đá và măng đá với hình thù kỳ ảo, lấp lánh. Vịnh Hạ Long không chỉ có giá trị về cảnh quan mà còn là một hệ sinh thái đa dạng với nhiều loài động thực vật quý hiếm. Ngày nay, Vịnh Hạ Long là điểm đến du lịch hàng đầu, thu hút hàng triệu du khách trong và ngoài nước mỗi năm, góp phần quan trọng vào sự phát triển kinh tế của địa phương." },
+            { id: 24, text: "Sự tích bánh chưng, bánh giầy giải thích nguồn gốc của hai loại bánh truyền thống trong ngày Tết của người Việt, đồng thời đề cao giá trị của lao động và nghề trồng lúa. Tương truyền, vào đời Vua Hùng thứ sáu, khi vua đã già và muốn tìm người nối ngôi, ngài đã cho gọi tất cả các hoàng tử lại và phán: Ta muốn truyền ngôi cho người nào có thể làm ta vừa ý nhất, không nhất thiết phải là con trưởng. Nhân dịp Tết sắp đến, các con hãy đi tìm của ngon vật lạ khắp nơi để về làm cỗ cúng tổ tiên. Ai mang đến món lễ vật có ý nghĩa nhất, ta sẽ truyền ngôi cho. Các hoàng tử đua nhau lên rừng xuống biển, tìm sơn hào hải vị quý hiếm. Trong khi đó, Lang Liêu, vị hoàng tử thứ mười tám, là người hiền lành, nhân hậu và chăm chỉ, lại sống gần gũi với dân cày. Chàng lo lắng vì không biết tìm gì để dâng vua cha. Một đêm, Lang Liêu nằm mộng thấy có vị thần đến bảo: Này con, vật quý nhất trên đời chính là hạt gạo. Gạo là thức ăn nuôi sống con người. Con hãy lấy gạo nếp làm bánh. Bánh hình tròn tượng trưng cho Trời, gọi là bánh giầy. Bánh hình vuông tượng trưng cho Đất, gọi là bánh chưng. Hãy dùng lá dong bọc bên ngoài, bên trong có nhân thịt mỡ, đỗ xanh, tượng trưng cho muôn loài. Lang Liêu tỉnh dậy, vô cùng mừng rỡ và làm y như lời thần dặn. Đến ngày hẹn, các hoàng tử dâng lên toàn món ăn quý hiếm, nhưng Vua Hùng chỉ hài lòng với hai thứ bánh của Lang Liêu. Ngài quyết định truyền ngôi cho Lang Liêu, và từ đó, bánh chưng, bánh giầy trở thành lễ vật không thể thiếu trong ngày Tết." },
+            { id: 25, text: "Lòng dũng cảm không phải là không biết sợ hãi. Lòng dũng cảm là khi bạn cảm thấy sợ hãi nhưng vẫn quyết định hành động. Đó là khả năng đối mặt với khó khăn, nguy hiểm, hoặc nỗi đau, thay vì trốn tránh nó. Trong cuộc sống, chúng ta gặp rất nhiều tình huống đòi hỏi lòng dũng cảm. Đó có thể là dũng cảm thừa nhận lỗi lầm của mình khi biết rằng sẽ bị phạt. Đó có thể là dũng cảm đứng lên bảo vệ một người bạn đang bị bắt nạt, dù biết mình có thể trở thành mục tiêu tiếp theo. Đó cũng có thể là dũng cảm theo đuổi ước mơ của mình, dù cho mọi người xung quanh đều nói rằng điều đó là không thể. Lòng dũng cảm không phải lúc nào cũng là những hành động phi thường, như lính cứu hỏa lao vào đám cháy. Đôi khi, dũng cảm chỉ đơn giản là dám nói sự thật, dám thử một điều gì đó mới mẻ, hoặc dám kiên trì khi gặp thất bại. Rèn luyện lòng dũng cảm bắt đầu từ những việc nhỏ. Mỗi lần bạn vượt qua được một nỗi sợ nhỏ, bạn đang trở nên mạnh mẽ hơn. Hãy nhớ rằng, mọi người anh hùng đều đã từng cảm thấy sợ hãi, nhưng họ chọn cách vượt qua nó để làm điều đúng đắn." },
+            { id: 26, text: "Ngày 2 tháng 9 năm 1945, tại Quảng trường Ba Đình lịch sử, Chủ tịch Hồ Chí Minh đã đọc bản Tuyên ngôn Độc lập, khai sinh ra nước Việt Nam Dân chủ Cộng hòa. Đây là một sự kiện trọng đại, đánh dấu một bước ngoặt vĩ đại trong lịch sử hàng ngàn năm dựng nước và giữ nước của dân tộc. Bản tuyên ngôn bắt đầu bằng một chân lý không thể chối cãi, trích từ Tuyên ngôn Độc lập của Hoa Kỳ: Tất cả mọi người đều sinh ra có quyền bình đẳng. Tạo hóa cho họ những quyền không ai có thể xâm phạm được; trong những quyền ấy, có quyền được sống, quyền tự do và quyền mưu cầu hạnh phúc. Bằng cách đó, Hồ Chí Minh đã đặt cuộc cách mạng của Việt Nam vào bối cảnh chung của thế giới, khẳng định quyền tự quyết chính đáng của dân tộc. Sau đó, Người đã vạch trần tội ác của thực dân Pháp và phát xít Nhật, những kẻ đã áp bức, bóc lột nhân dân ta suốt gần một thế kỷ. Bản tuyên ngôn khẳng định: Nước Việt Nam có quyền hưởng tự do và độc lập, và sự thực đã thành một nước tự do, độc lập. Toàn thể dân tộc Việt Nam quyết đem tất cả tinh thần và lực lượng, tính mạng và của cải để giữ vững quyền tự do, độc lập ấy. Kể từ giây phút đó, một kỷ nguyên mới đã mở ra: Kỷ nguyên của độc lập, tự do." },
+            { id: 27, text: 'Truyện ngụ ngôn "Ếch ngồi đáy giếng" phê phán những kẻ có tầm hiểu biết hạn hẹp nhưng lại luôn tự cao tự đại, cho rằng mình là nhất. Chuyện kể về một con ếch sống lâu ngày trong một cái giếng nọ. Xung quanh nó chỉ có vài con nhái, cua, ốc bé nhỏ. Từ đáy giếng nhìn lên, ếch thấy bầu trời chỉ bé bằng cái vung. Nó oai vệ cất tiếng kêu ồm ộp, làm vang động cả giếng, khiến cho bọn cua, ốc kia rất hoảng sợ. Ếch cứ tưởng rằng bầu trời chỉ bé như vậy, và nó là chúa tể của muôn loài. Nó không hề biết rằng thế giới bên ngoài rộng lớn và có biết bao nhiêu sinh vật mạnh mẽ hơn nó rất nhiều. Một năm nọ, trời mưa to, nước trong giếng dâng lên, tràn bờ, đưa ếch ta ra ngoài. Quen thói huênh hoang, ếch đi lại nghênh ngang trên mặt đất, không thèm để ý đến xung quanh. Nó cất tiếng kêu ồm ộp, mong mọi người sợ hãi như ở đáy giếng. Nó không ngờ rằng, thế giới bên ngoài rất khác. Cuối cùng, ếch bị một con trâu đi qua, không để ý, giẫm bẹp. Cái chết của con ếch là một bài học đắt giá cho thói kiêu ngạo và sự thiếu hiểu biết. Câu chuyện khuyên chúng ta phải luôn cố gắng học hỏi, mở rộng tầm nhìn, và khiêm tốn trước thế giới rộng lớn.' },
+            { id: 28, text: 'Thành phố Hồ Chí Minh, trước đây còn được biết đến với tên gọi Sài Gòn, là trung tâm kinh tế, tài chính và văn hóa lớn nhất Việt Nam. Nằm ở miền Nam, thành phố này có một lịch sử phát triển năng động. Từ một làng chài nhỏ, Sài Gòn đã phát triển thành một thương cảng sầm uất dưới thời nhà Nguyễn. Sau đó, trong thời kỳ thuộc địa của Pháp, nó trở thành "Hòn ngọc Viễn Đông", với nhiều công trình kiến trúc mang phong cách châu Âu cổ điển vẫn còn tồn tại đến ngày nay, như Nhà thờ Đức Bà, Bưu điện Trung tâm và Nhà hát Thành phố. Ngày nay, Thành phố Hồ Chí Minh là một đô thị hiện đại, sôi động với những tòa nhà chọc trời, các trung tâm thương mại lớn, nhưng vẫn giữ được những nét văn hóa truyền thống. Chợ Bến Thành là một biểu tượng, nơi du khách có thể tìm thấy mọi thứ, từ thực phẩm, quần áo đến đồ lưu niệm. Ẩm thực đường phố Sài Gòn vô cùng phong phú, với các món ăn nổi tiếng như phở, bánh mì và cơm tấm. Mặc dù nhịp sống hối hả, con người nơi đây vẫn nổi tiếng với sự thân thiện, cởi mở và hào phóng. Thành phố không bao giờ ngủ, luôn vận động và phát triển, xứng đáng là đầu tàu kinh tế của cả nước.' },
+            { id: 29, text: "Sơn Tinh, Thủy Tinh là truyền thuyết nổi tiếng, giải thích hiện tượng lũ lụt hàng năm ở đồng bằng Bắc Bộ và thể hiện sức mạnh, ý chí kiên cường của người Việt cổ trong việc chế ngự thiên tai. Chuyện kể rằng, Vua Hùng thứ mười tám có một người con gái vô cùng xinh đẹp tên là Mị Nương. Khi Mị Nương đến tuổi cập kê, nhà vua muốn kén cho nàng một người chồng xứng đáng. Có hai vị thần đến cầu hôn cùng một lúc, tài năng ngang ngửa nhau. Một người là Sơn Tinh, chúa tể của vùng núi non Tản Viên, có tài vẫy tay là núi đồi dâng lên. Một người là Thủy Tinh, vua của vùng nước thẳm, có tài hô mưa gọi gió. Vua Hùng vô cùng khó xử. Để quyết định, vua ra điều kiện sính lễ: Một trăm ván cơm nếp, một trăm nệp bánh chưng, voi chín ngà, gà chín cựa, ngựa chín hồng mao, mỗi thứ một đôi. Ai mang lễ vật đến trước sẽ được rước Mị Nương về. Sáng hôm sau, Sơn Tinh nhanh nhẹn mang đầy đủ lễ vật đến trước và đón được Mị Nương lên núi. Thủy Tinh đến sau, không lấy được vợ, nổi giận đùng đùng, đem quân đuổi theo. Thủy Tinh hô mưa, gọi gió, dâng nước cuồn cuộn tấn công Sơn Tinh. Sơn Tinh không hề nao núng. Nước dâng cao bao nhiêu, Sơn Tinh làm phép cho núi dâng cao bấy nhiêu. Hai bên đánh nhau ròng rã mấy tháng trời. Cuối cùng, Thủy Tinh kiệt sức, đành phải rút quân về. Nhưng vì oán hận, hàng năm, Thủy Tinh vẫn dâng nước lên đánh Sơn Tinh, gây ra lũ lụt." },
+            { id: 30, text: "Sự hiếu thảo là một trong những đức tính truyền thống quý báu nhất của con người, đặc biệt là trong văn hóa Á Đông. Đó là lòng biết ơn, sự kính trọng và tình yêu thương mà con cái dành cho cha mẹ, ông bà. Cha mẹ là người đã sinh thành, nuôi dưỡng và dạy dỗ chúng ta nên người. Họ đã hy sinh vô điều kiện, dành tất cả những gì tốt đẹp nhất cho con cái mà không mong cầu được đền đáp. Vì vậy, bổn phận làm con là phải hiếu thảo. Hiếu thảo không phải là những điều gì quá cao siêu, to tát. Nó thể hiện qua những hành động nhỏ bé hàng ngày. Đó là lời chào hỏi lễ phép khi đi học về. Đó là sự vâng lời, chăm chỉ học tập để cha mẹ vui lòng. Đó là sự quan tâm, hỏi han khi cha mẹ mệt mỏi, là sự đỡ đần cha mẹ trong những công việc nhà vừa sức. Khi lớn lên, hiếu thảo là sự phụng dưỡng, chăm sóc cha mẹ khi về già, trở thành chỗ dựa tinh thần vững chắc cho đấng sinh thành. Hiếu thảo còn là việc sống tốt, trở thành người có ích cho xã hội, để không làm hổ thẹn gia đình. Người có lòng hiếu thảo sẽ luôn nhận được sự yêu quý, tôn trọng từ mọi người xung quanh và có một cuộc sống thanh thản, hạnh phúc. Truyền thống tốt đẹp này cần được gìn giữ và phát huy từ thế hệ này sang thế hệ khác." }
+       ];
+// --- 3. DOM ELEMENTS ---
+        const levelSelectionArea = document.getElementById('level-selection-area');
+        const levelButtonsContainer = document.getElementById('level-buttons');
+        const gameArea = document.getElementById('game-area');
+        const levelTitle = document.getElementById('level-title');
+        const textToRead = document.getElementById('text-to-read');
+        const recordBtn = document.getElementById('record-btn');
+        const resultText = document.getElementById('result-text');
+        const scoreDisplay = document.getElementById('score-display');
+        const backToLevelsBtn = document.getElementById('back-to-levels-btn');
+        const loginWarning = document.getElementById('login-warning');
+
+        let unlockedLevel = 1; // Mặc định là Cấp 1
+        let currentLevel = 1;
+
+        // --- 4. HỆ THỐNG LƯU TRỮ SERVER ---
+        async function fetchProgress() {
+            try {
+                const response = await fetch('/api/user/progress');
+                if (!response.ok) {
+                    if(response.status === 401) {
+                        console.log('Chưa đăng nhập, dùng cấp độ mặc định.');
+                        loginWarning.style.display = 'block'; // Hiển thị cảnh báo đăng nhập
+                    }
+                    return; // Dừng lại nếu lỗi
+                }
+                const progress = await response.json();
+                unlockedLevel = progress.speechLevel || 1;
+                loginWarning.style.display = 'none'; // Ẩn cảnh báo
+                createLevelButtons(); // Vẽ lại các nút với cấp độ đúng từ server
+            } catch (error) {
+                console.error('Lỗi khi tải tiến độ:', error);
+            }
+        }
+
+        async function reportGameWin(level, score) {
+            try {
+                const response = await fetch('/api/game/speech-win', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ level, score })
+                });
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('Lỗi báo cáo chiến thắng:', errorData.message);
+                }
+            } catch (error) {
+                console.error('Lỗi khi gửi báo cáo chiến thắng:', error);
+            }
+        }
+
+        function createLevelButtons() {
+            levelButtonsContainer.innerHTML = '';
+            levels.forEach(level => {
+                const button = document.createElement('button');
+                button.textContent = `Cấp ${level.id}`;
+                button.className = 'level-btn';
+                button.dataset.level = level.id;
+                button.disabled = level.id > unlockedLevel;
+                if (!button.disabled) button.classList.add('unlocked');
+                button.onclick = () => startGame(level.id);
+                levelButtonsContainer.appendChild(button);
+            });
+        }
+        
+        function startGame(levelId) {
+            if (!recognition) {
+                document.getElementById('speech-error-warning').style.display = 'block';
+                return;
+            }
+            
+            currentLevel = levelId;
+            const levelData = levels.find(l => l.id === levelId);
+            levelSelectionArea.style.display = 'none';
+            gameArea.style.display = 'block';
+            levelTitle.textContent = `Cấp độ ${levelData.id}`;
+            textToRead.textContent = levelData.text;
+            resultText.textContent = '...';
+            scoreDisplay.textContent = '';
+            recordBtn.disabled = false;
+        }
+        
+        backToLevelsBtn.addEventListener('click', () => {
+            gameArea.style.display = 'none';
+            levelSelectionArea.style.display = 'block';
+            createLevelButtons(); 
+        });
+
+        // --- 5. LOGIC CHẤM ĐIỂM ---
+        function calculateAccuracy(original, transcript) {
+            const normalize = (text) => text.toLowerCase().replace(/[.,!?]/g, '');
+            const originalWords = normalize(original).split(' ').filter(w => w.length > 0);
+            const transcriptWords = normalize(transcript).split(' ').filter(w => w.length > 0);
+            let correctCount = 0;
+            originalWords.forEach((word, index) => {
+                if (transcriptWords[index] === word) {
+                    correctCount++;
+                }
+            });
+            return (correctCount / originalWords.length) * 10;
+        }
+        
+        // --- 6. LOGIC GHI ÂM ---
+        recordBtn.addEventListener('click', () => {
+            if (!recognition) {
+                 alert("Lỗi: Trình duyệt không hỗ trợ nhận diện giọng nói. Vui lòng dùng Chrome/Edge.");
+                 return;
+            }
+            
+            if (recordBtn.classList.contains('recording')) {
+                recognition.stop();
+                recordBtn.classList.remove('recording');
+                recordBtn.textContent = 'Đang xử lý...';
+                recordBtn.disabled = true;
+            } else {
+                try {
+                    recognition.start();
+                    recordBtn.classList.add('recording');
+                    recordBtn.textContent = 'Đang nghe... (Nhấn để dừng)';
+                    resultText.textContent = '...';
+                    scoreDisplay.textContent = '';
+                } catch(e) {
+                    console.warn("Lỗi bắt đầu ghi âm:", e.message);
+                    recordBtn.classList.remove('recording');
+                }
+            }
+        });
+
+        if (recognition) {
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                resultText.textContent = `Bé nói: "${transcript}"`;
+                
+                const originalText = textToRead.textContent;
+                const score = calculateAccuracy(originalText, transcript);
+                const scoreFixed = parseFloat(score.toFixed(2));
+
+                scoreDisplay.textContent = `Điểm: ${scoreFixed} / 10`;
+                recordBtn.textContent = 'Nhấn để nói';
+                recordBtn.disabled = false;
+                
+                if (scoreFixed > 9.2) {
+                    scoreDisplay.style.color = '#2ecc71';
+                    alert(`Tuyệt vời! Bạn đã qua cấp độ ${currentLevel} với ${scoreFixed} điểm!`);
+                    reportGameWin(currentLevel, scoreFixed);
+                    
+                    if (currentLevel === unlockedLevel && unlockedLevel < 30) {
+                        unlockedLevel++;
+                    }
+                    
+                    setTimeout(() => {
+                        backToLevelsBtn.click();
+                    }, 1500);
+                    
+                } else {
+                    scoreDisplay.style.color = '#e74c3c';
+                    alert(`Cố lên nào! Bạn cần 9.2 điểm để qua. Hãy thử nói lại nhé!`);
+                }
+            };
+
+            recognition.onerror = (event) => {
+                if (event.error === 'no-speech') {
+                    resultText.textContent = 'Không nghe thấy giọng nói. Hãy thử lại.';
+                } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    alert('LỖI: Bạn chưa cấp quyền cho micro. Hãy nhấn vào biểu tượng 🔒 trên thanh địa chỉ và "Cho phép" micro.');
+                } else {
+                    alert(`Lỗi ghi âm: ${event.error}. Hãy thử lại.`);
+                }
+                recordBtn.classList.remove('recording');
+                recordBtn.textContent = 'Nhấn để nói';
+                recordBtn.disabled = false;
+            };
+            
+            recognition.onspeechend = () => {
+                if (recordBtn.classList.contains('recording')) {
+                    recognition.stop();
+                    recordBtn.classList.remove('recording');
+                    recordBtn.textContent = 'Đang xử lý...';
+                    recordBtn.disabled = true;
+                }
+            };
+        }
+
+        // --- 7. KHỞI CHẠY (SỬA LỖI) ---
+        // THAY ĐỔI: Chạy cả 2 hàm.
+        // 1. Vẽ các nút Cấp 1 ngay lập tức.
+        // 2. Hỏi server xem có cấp nào cao hơn không.
+        createLevelButtons();
+        fetchProgress();
+        
+    </script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Cờ Tỷ Phú - Vietnam Tycoon</title>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { background: #2c3e50; color: white; overflow: hidden; }
+        
+        /* Bố cục chính */
+        .game-wrapper {
+            display: flex; height: 100vh; width: 100vw;
+        }
+        
+        /* Cột trái: Thông tin người chơi */
+        .sidebar {
+            width: 250px; background: #34495e; padding: 20px;
+            display: flex; flex-direction: column; gap: 10px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+        .player-card {
+            background: rgba(255,255,255,0.1); padding: 10px; border-radius: 8px;
+            border-left: 5px solid gray;
+        }
+        .player-card.active { background: rgba(46, 204, 113, 0.2); border-left-color: #2ecc71; }
+        .log-box {
+            flex-grow: 1; background: #2c3e50; padding: 10px; overflow-y: auto;
+            border: 1px solid #7f8c8d; font-size: 0.9rem; margin-top: 20px;
+        }
+        
+        /* Khu vực bàn cờ (Giữa) */
+        .board-container {
+            flex-grow: 1; display: flex; justify-content: center; align-items: center;
+            background: #27ae60; position: relative; overflow: auto;
+        }
+        
+        /* Grid Bàn Cờ 11x11 */
+        .monopoly-board {
+            display: grid;
+            grid-template-columns: repeat(11, 60px);
+            grid-template-rows: repeat(11, 60px);
+            gap: 2px;
+            background: #1e272e;
+            padding: 5px;
+            border: 5px solid #f1c40f;
+        }
+
+        .cell {
+            background: #ecf0f1; color: #2c3e50; font-size: 0.6rem;
+            display: flex; flex-direction: column; text-align: center;
+            position: relative; overflow: hidden;
+            border-radius: 2px;
+        }
+        
+        /* Định vị các ô theo chu vi hình vuông */
+        /* JS sẽ gán class .pos-0 đến .pos-39 để đặt vào grid */
+        
+        .cell-header { height: 15px; width: 100%; background: gray; }
+        .cell-name { font-weight: bold; padding: 2px; flex-grow: 1; display: flex; align-items: center; justify-content: center; word-break: break-word; }
+        .cell-price { font-size: 0.6rem; padding-bottom: 2px; }
+
+        /* Quân cờ */
+        .token {
+            width: 15px; height: 15px; border-radius: 50%;
+            position: absolute; bottom: 5px; left: 5px;
+            border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            transition: all 0.5s ease;
+        }
+        
+        /* Khu vực điều khiển (Giữa bàn cờ) */
+        .center-control {
+            grid-column: 2 / 11;
+            grid-row: 2 / 11;
+            background: #27ae60;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            gap: 20px;
+            text-align: center;
+        }
+        .dice-display { font-size: 3rem; }
+        .btn-action {
+            padding: 10px 30px; font-size: 1.2rem; background: #e67e22; border: none;
+            color: white; border-radius: 50px; cursor: pointer; box-shadow: 0 5px 0 #d35400;
+        }
+        .btn-action:disabled { background: #95a5a6; box-shadow: none; cursor: not-allowed; }
+
+        /* Modal Mua đất */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 100;
+        }
+        .modal-content {
+            background: white; color: black; padding: 30px; border-radius: 15px; text-align: center; width: 300px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <div class="sidebar">
+            <h2 style="margin:0; text-align:center; color:#f1c40f;">Vietnam Tycoon</h2>
+            <div id="player-list">Loading...</div>
+            <div class="log-box" id="game-log">
+                <div>Chào mừng đến với Cờ Tỷ Phú!</div>
+            </div>
+            <button onclick="window.location.href='dau-truong-thu-thach.html'" style="margin-top:auto; padding:10px;">Thoát Game</button>
+        </div>
+
+        <div class="board-container">
+            <div class="monopoly-board" id="board-grid">
+                <div class="center-control">
+                    <h1 style="text-shadow: 2px 2px 0 #000;">CỜ TỶ PHÚ</h1>
+                    <div class="dice-display" id="dice-result">🎲 🎲</div>
+                    <button class="btn-action" id="btn-roll">Gieo Xúc Xắc</button>
+                    <button class="btn-action" id="btn-end-turn" style="background: #e74c3c; display:none;">Kết Thúc Lượt</button>
+                    
+                    <button class="btn-action" id="btn-start" style="background:#2ecc71;">Bắt Đầu Game</button>
+                    <div id="status-msg" style="font-weight:bold; min-height: 20px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="buy-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title">Mua Đất?</h2>
+            <p id="modal-desc">Bạn có muốn mua khu đất này không?</p>
+            <div style="margin-top:20px;">
+                <button class="btn-action" style="background:#2ecc71; padding: 5px 20px;" onclick="answerBuy(true)">MUA</button>
+                <button class="btn-action" style="background:#e74c3c; padding: 5px 20px;" onclick="answerBuy(false)">BỎ QUA</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="monopoly-data.js"></script> <script>
+        const socket = io();
+        let myId = null;
+        
+        // --- 1. RENDER BÀN CỜ ---
+        // Hàm tính toán vị trí Grid (CSS Grid) cho 40 ô vòng quanh
+        function getGridStyle(index) {
+            // Index 0 -> 39
+            // 0-10: Bottom row (Right to Left) -> SAI, Monopoly đi chiều kim đồng hồ từ góc dưới phải
+            // Cấu trúc mảng data của chúng ta: 0 (Go) -> 9 (Bottom), 10 (Jail - Left), 20 (Parking - Top), 30 (GotoJail - Right)
+            
+            // Map index to Grid coordinates (Row / Col)
+            // Grid 11x11
+            // Bottom (0-10): Row 11, Col 11 -> 1
+            // Left (10-20): Row 11 -> 1, Col 1
+            // Top (20-30): Row 1, Col 1 -> 11
+            // Right (30-40): Row 1 -> 11, Col 11
+            
+            let row, col;
+            
+            if (index >= 0 && index <= 10) { // Bottom side
+                row = 11;
+                col = 11 - index;
+            } else if (index > 10 && index <= 20) { // Left side
+                col = 1;
+                row = 11 - (index - 10);
+            } else if (index > 20 && index <= 30) { // Top side
+                row = 1;
+                col = 1 + (index - 20);
+            } else { // Right side
+                col = 11;
+                row = 1 + (index - 30);
+            }
+            
+            return `grid-row: ${row}; grid-column: ${col};`;
+        }
+
+        const boardEl = document.getElementById('board-grid');
+        
+        // Vẽ 40 ô đất
+        boardData.forEach(cell => {
+            const div = document.createElement('div');
+            div.className = 'cell';
+            div.style = getGridStyle(cell.id);
+            div.id = `cell-${cell.id}`;
+            
+            let html = '';
+            if (cell.color) {
+                html += `<div class="cell-header" style="background:${cell.color}"></div>`;
+            }
+            html += `<div class="cell-name">${cell.name}</div>`;
+            if (cell.price) html += `<div class="cell-price">$${cell.price}</div>`;
+            
+            // Icon cho góc
+            if (cell.type === 'go') html = `<div class="cell-name">🏁<br>GO</div>`;
+            if (cell.type === 'jail') html = `<div class="cell-name">👮<br>Tù</div>`;
+            if (cell.type === 'parking') html = `<div class="cell-name">🚗<br>Đậu Xe</div>`;
+            if (cell.type === 'gotojail') html = `<div class="cell-name">🚔<br>Vào Tù</div>`;
+            
+            div.innerHTML = html;
+            boardEl.appendChild(div);
+        });
+
+        // --- 2. LOGIC GAME CLIENT ---
+        
+        socket.emit('joinMonopoly');
+
+        socket.on('monopolyUpdate', (data) => {
+            renderPlayers(data.players);
+            renderOwnership(data.boardState);
+            updateLogs(data.logs);
+            updateControls(data);
+        });
+
+        socket.on('diceRolled', (dice) => {
+            document.getElementById('dice-result').textContent = `🎲 ${dice.d1} - ${dice.d2}`;
+        });
+
+        socket.on('askBuyProperty', (data) => {
+            document.getElementById('modal-title').textContent = data.name;
+            document.getElementById('modal-desc').textContent = `Giá: $${data.price}. Bạn có đủ tiền không?`;
+            document.getElementById('buy-modal').style.display = 'flex';
+        });
+        
+        socket.on('enableEndTurn', () => {
+             document.getElementById('btn-roll').disabled = true;
+             document.getElementById('btn-end-turn').style.display = 'inline-block';
+             document.getElementById('status-msg').textContent = "Hãy kết thúc lượt.";
+        });
+
+        socket.on('notification', (msg) => {
+            document.getElementById('status-msg').textContent = msg;
+        });
+
+        // --- CÁC HÀM XỬ LÝ ---
+
+        function renderPlayers(players) {
+            const listEl = document.getElementById('player-list');
+            listEl.innerHTML = '';
+            
+            // Xóa token cũ
+            document.querySelectorAll('.token').forEach(el => el.remove());
+
+            players.forEach((p, index) => {
+                // 1. Vẽ thẻ người chơi bên trái
+                const div = document.createElement('div');
+                div.className = 'player-card';
+                div.style.borderLeftColor = p.color;
+                div.innerHTML = `<strong>${p.username}</strong><br>💰 $${p.money}`;
+                listEl.appendChild(div);
+
+                // 2. Vẽ quân cờ trên bàn
+                const cell = document.getElementById(`cell-${p.position}`);
+                if (cell) {
+                    const token = document.createElement('div');
+                    token.className = 'token';
+                    token.style.backgroundColor = p.color;
+                    // Dịch chuyển chút xíu nếu có nhiều người cùng ô
+                    token.style.left = `${5 + (index * 5)}px`; 
+                    cell.appendChild(token);
+                }
+            });
+        }
+
+        function renderOwnership(boardState) {
+            // Tô viền màu chủ sở hữu lên ô đất
+            // boardState = { '1': 'socket_id_abc', ... }
+            // Cần map socket_id sang màu (Client không lưu full map color, nên server gửi color về thì tốt hơn.
+            // Ở đây tạm thời ta bỏ qua hoặc chỉ hiển thị đơn giản).
+            // Nâng cao: Server gửi kèm color của owner trong boardState.
+        }
+
+        function updateLogs(logs) {
+            const logBox = document.getElementById('game-log');
+            logBox.innerHTML = logs.map(l => `<div>${l}</div>`).reverse().join('');
+        }
+
+        function updateControls(data) {
+            const myTurn = (data.players[data.turnIndex].id === socket.id);
+            const btnRoll = document.getElementById('btn-roll');
+            const btnEnd = document.getElementById('btn-end-turn');
+            const btnStart = document.getElementById('btn-start');
+            
+            if (data.gameState === 'waiting') {
+                btnStart.style.display = 'inline-block';
+                btnRoll.disabled = true;
+                document.getElementById('status-msg').textContent = "Chờ người chơi...";
+            } else {
+                btnStart.style.display = 'none';
+                if (myTurn) {
+                    // Nếu chưa hiện nút End Turn thì hiện nút Roll
+                    if (btnEnd.style.display === 'none') {
+                        btnRoll.disabled = false;
+                        document.getElementById('status-msg').textContent = "Đến lượt bạn!";
+                    }
+                } else {
+                    btnRoll.disabled = true;
+                    btnEnd.style.display = 'none';
+                    document.getElementById('status-msg').textContent = `Lượt của ${data.players[data.turnIndex].username}`;
+                }
+            }
+        }
+
+        // --- SỰ KIỆN CLICK ---
+        document.getElementById('btn-start').onclick = () => socket.emit('startMonopoly');
+        document.getElementById('btn-roll').onclick = () => {
+            document.getElementById('btn-roll').disabled = true;
+            socket.emit('rollDice');
+        };
+        document.getElementById('btn-end-turn').onclick = () => {
+            document.getElementById('btn-end-turn').style.display = 'none';
+            socket.emit('endTurn');
+        };
+
+        function answerBuy(choice) {
+            document.getElementById('buy-modal').style.display = 'none';
+            socket.emit('confirmBuy', { confirm: choice });
+        }
+
+    </script>
+</body>
+</html>

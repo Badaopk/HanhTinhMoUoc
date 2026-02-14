@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Xây Dựng Ước Mơ - 100 Cấp Độ</title>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body { background-color: #81ecec; overflow-x: hidden; }
+        
+        .game-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 50px; background: white; box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+        }
+        
+        .layout { display: flex; gap: 20px; padding: 20px; justify-content: center; }
+        
+        /* Cột công cụ bên trái */
+        .sidebar {
+            width: 280px; background: white; padding: 20px; border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 15px;
+            height: 80vh; overflow-y: auto;
+        }
+
+        .mission-card {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            color: white; padding: 15px; border-radius: 10px; text-align: center;
+            box-shadow: 0 4px 0 #006266;
+        }
+        .mission-req { text-align: left; background: rgba(0,0,0,0.1); padding: 10px; border-radius: 5px; margin-top: 5px; font-size: 0.9rem; }
+
+        .toolbar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .tool-item {
+            width: 60px; height: 60px; border: 2px solid #dfe6e9; border-radius: 10px;
+            cursor: pointer; font-size: 2rem; display: flex; justify-content: center; align-items: center;
+            transition: 0.2s;
+        }
+        .tool-item:hover { background: #f1f2f6; transform: scale(1.05); }
+        .tool-item.active { border-color: #d35400; background: #ffeaa7; transform: scale(1.1); box-shadow: 0 0 10px #d35400; }
+
+        /* Khu vực xây dựng */
+        .grid-container {
+            background: white; padding: 10px; border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        #city-grid {
+            display: grid; 
+            grid-template-columns: repeat(15, 40px); 
+            grid-template-rows: repeat(12, 40px);
+            gap: 1px; background: #95a5a6; border: 5px solid #2c3e50;
+        }
+
+        .cell {
+            width: 40px; height: 40px; background: #ecf0f1; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+            user-select: none;
+        }
+        .cell:hover { filter: brightness(0.9); }
+        .cell.night { background: #2c3e50; border-color: #34495e; }
+
+        .btn-action {
+            width: 100%; padding: 12px; border: none; border-radius: 8px;
+            font-weight: bold; font-family: 'Baloo 2'; cursor: pointer; color: white; margin-top: 5px;
+        }
+        .btn-check { background: #e67e22; box-shadow: 0 4px 0 #d35400; }
+        .btn-clear { background: #e74c3c; box-shadow: 0 4px 0 #c0392b; }
+        
+        /* Chế độ ban đêm */
+        body.night-mode { background-color: #2d3436; color: white; }
+        .sidebar.night-mode { background: #636e72; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="game-header">
+        <h1>🏗️ Kiến Trúc Sư Tài Ba</h1>
+        <div>
+            <button onclick="toggleTime()" class="btn-action" style="width: auto; background: #0984e3;">Day/Night 🌓</button>
+            <a href="thanh-pho-sang-tao.html" class="btn-action" style="width: auto; background: #636e72; text-decoration:none; display:inline-block;">Thoát</a>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="sidebar" id="sidebar">
+            <div class="mission-card">
+                <h2>CẤP ĐỘ <span id="lvl-display">1</span></h2>
+                <div class="mission-req" id="mission-text">
+                    Đang tải nhiệm vụ...
+                </div>
+                <button class="btn-action btn-check" onclick="checkWin()">✅ NGHIỆM THU</button>
+            </div>
+
+            <h3>Chọn Vật Liệu:</h3>
+            <div class="toolbar-grid" id="tools">
+                </div>
+
+            <div style="margin-top: auto;">
+                <button class="btn-action btn-clear" onclick="clearGrid()">🗑️ Xóa Tất Cả</button>
+            </div>
+        </div>
+
+        <div class="grid-container">
+            <div id="city-grid">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CẤU HÌNH VẬT LIỆU ---
+        const items = {
+            'road': { icon: '⬛', name: 'Đường' },
+            'house': { icon: '🏠', name: 'Nhà' },
+            'tree': { icon: '🌳', name: 'Cây' },
+            'flower': { icon: '🌻', name: 'Hoa' },
+            'car': { icon: '🚗', name: 'Xe' },
+            'water': { icon: '🟦', name: 'Nước' },
+            'bridge': { icon: '🌉', name: 'Cầu' },
+            'building': { icon: '🏢', name: 'Cao ốc' },
+            'park': { icon: '⛲', name: 'Đài phun nước' }
+        };
+
+        let currentTool = 'road';
+        let currentLevel = 1;
+        let gridData = Array(15 * 12).fill(null); // Lưu trạng thái bàn cờ
+
+        // --- 2. KHỞI TẠO ---
+        async function initGame() {
+            // Lấy level từ server
+            try {
+                const res = await fetch('/api/user/progress');
+                if (res.ok) {
+                    const data = await res.json();
+                    currentLevel = data.buildLevel || 1;
+                }
+            } catch (e) { console.warn("Chơi offline"); }
+
+            renderTools();
+            renderGrid();
+            updateMission();
+        }
+
+        function renderTools() {
+            const container = document.getElementById('tools');
+            container.innerHTML = '';
+            for (const [key, val] of Object.entries(items)) {
+                const div = document.createElement('div');
+                div.className = `tool-item ${key === currentTool ? 'active' : ''}`;
+                div.innerHTML = val.icon;
+                div.onclick = () => {
+                    currentTool = key;
+                    document.querySelectorAll('.tool-item').forEach(el => el.classList.remove('active'));
+                    div.classList.add('active');
+                };
+                container.appendChild(div);
+            }
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('city-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 15 * 12; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.index = i;
+                
+                // Sự kiện click để xây
+                cell.onmousedown = () => build(i, cell);
+                cell.onmouseenter = (e) => { if(e.buttons === 1) build(i, cell); }; // Kéo chuột để vẽ
+
+                grid.appendChild(cell);
+            }
+        }
+
+        function build(index, cellDiv) {
+            gridData[index] = currentTool;
+            cellDiv.innerHTML = items[currentTool].icon;
+            
+            // Hiệu ứng nảy nhẹ
+            cellDiv.animate([{ transform: 'scale(0.8)' }, { transform: 'scale(1)' }], { duration: 100 });
+        }
+
+        function clearGrid() {
+            if(!confirm("Bạn muốn xóa sạch thành phố để xây lại?")) return;
+            gridData.fill(null);
+            document.querySelectorAll('.cell').forEach(c => c.innerHTML = '');
+        }
+
+        // --- 3. HỆ THỐNG NHIỆM VỤ (100 LEVEL) ---
+        function getMissionRequirements(level) {
+            // Thuật toán sinh nhiệm vụ tự động
+            // Level 1-10: Cơ bản
+            // Level 11-50: Kết hợp
+            // Level 51-100: Phức tạp
+            
+            let reqs = {};
+            
+            if (level <= 10) {
+                reqs['house'] = level + 1; // Cấp 1 cần 2 nhà, Cấp 10 cần 11 nhà
+                reqs['tree'] = level * 2;
+            } else if (level <= 30) {
+                reqs['house'] = 5 + Math.floor(level/2);
+                reqs['road'] = 10 + level;
+                reqs['car'] = Math.floor(level/5);
+            } else if (level <= 60) {
+                reqs['building'] = Math.floor(level/5);
+                reqs['water'] = 10;
+                reqs['bridge'] = 2;
+                reqs['park'] = 1;
+            } else {
+                reqs['building'] = 10;
+                reqs['park'] = 3;
+                reqs['flower'] = 20;
+                reqs['road'] = 30;
+                reqs['car'] = 5;
+            }
+            return reqs;
+        }
+
+        function updateMission() {
+            document.getElementById('lvl-display').textContent = currentLevel;
+            const reqs = getMissionRequirements(currentLevel);
+            
+            let text = "Bé hãy xây dựng:<br>";
+            for (const [key, count] of Object.entries(reqs)) {
+                text += `- <b>${count}</b> ${items[key].name} ${items[key].icon}<br>`;
+            }
+            document.getElementById('mission-text').innerHTML = text;
+        }
+
+        // --- 4. KIỂM TRA CHIẾN THẮNG ---
+        async function checkWin() {
+            const reqs = getMissionRequirements(currentLevel);
+            let counts = {};
+            
+            // Đếm số lượng vật thể hiện tại trên bàn
+            gridData.forEach(type => {
+                if (type) counts[type] = (counts[type] || 0) + 1;
+            });
+
+            // So sánh với yêu cầu
+            let pass = true;
+            let missing = [];
+
+            for (const [key, target] of Object.entries(reqs)) {
+                const current = counts[key] || 0;
+                if (current < target) {
+                    pass = false;
+                    missing.push(`${items[key].name} (Thiếu ${target - current})`);
+                }
+            }
+
+            if (pass) {
+                // Hiệu ứng pháo hoa
+                confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                
+                // Gọi API
+                try {
+                    const res = await fetch('/api/game/build-win', { method: 'POST' });
+                    const data = await res.json();
+                    
+                    setTimeout(() => {
+                        alert(`🎉 TUYỆT VỜI! ${data.message}\nĐiểm thưởng: +30`);
+                        currentLevel = data.newLevel;
+                        clearGrid(); // Xóa bàn để làm màn mới
+                        updateMission();
+                    }, 500);
+                } catch (e) { alert("Lỗi kết nối server!"); }
+
+            } else {
+                alert(`🚧 Công trình chưa đạt yêu cầu!\nBạn cần thêm:\n- ${missing.join('\n- ')}`);
+            }
+        }
+
+        // Chế độ Ban ngày / Ban đêm
+        let isNight = false;
+        function toggleTime() {
+            isNight = !isNight;
+            document.body.classList.toggle('night-mode');
+            document.getElementById('sidebar').classList.toggle('night-mode');
+            document.querySelectorAll('.cell').forEach(c => {
+                c.style.background = isNight ? '#34495e' : '#ecf0f1';
+            });
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
